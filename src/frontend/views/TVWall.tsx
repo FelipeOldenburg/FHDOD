@@ -435,6 +435,8 @@ export function TVWall({
     day: "2-digit",
     month: "long",
   }).format(now);
+  const slidePosition = slideIndex + 1;
+  const slideCount = slideshowSectors.length + 1;
 
   async function toggleFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -576,8 +578,26 @@ export function TVWall({
       </main>
 
       <footer className="tv-wall-footer" aria-live="polite">
-        <span>Dados consolidados, sem informações pessoais de pacientes.</span>
-        <span>
+        <span className="tv-wall-footer-note">
+          Dados consolidados, sem informações pessoais de pacientes.
+        </span>
+        {slideshowSectors.length > 0 && (
+          <div
+            className="tv-wall-slide-progress"
+            role="img"
+            aria-label={`Tela ${slidePosition} de ${slideCount}`}
+          >
+            {Array.from({ length: slideCount }, (_, index) => (
+              <span className="tv-wall-slide-track" key={index}>
+                <span
+                  className={index === slideIndex ? "active" : ""}
+                  style={index === slideIndex ? { animationDuration: `${slideSeconds}s` } : undefined}
+                />
+              </span>
+            ))}
+          </div>
+        )}
+        <span className="tv-wall-footer-updated">
           {error && data
             ? "A última atualização falhou; mantendo os dados anteriores."
             : lastUpdated
