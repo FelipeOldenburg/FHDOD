@@ -53,60 +53,16 @@ function formatPeriod(filters: Pick<Filters, "from" | "to">) {
     : `Até ${format(filters.to)}`;
 }
 
-function NpsSummary({
+function SatisfactionSummary({
   data,
-  overview = false,
+  title = "Satisfação geral",
 }: {
   data: DashboardData;
-  overview?: boolean;
+  title?: string;
 }) {
-  const detractors = data.distribution.reduce(
-    (total, item) => total + (item.score <= 6 ? item.count : 0),
-    0,
-  );
-  const neutrals = data.distribution.reduce(
-    (total, item) => total + (item.score >= 7 && item.score <= 8 ? item.count : 0),
-    0,
-  );
-  const promoters = data.distribution.reduce(
-    (total, item) => total + (item.score >= 9 ? item.count : 0),
-    0,
-  );
-  const total = detractors + neutrals + promoters;
-  const percentage = (count: number) =>
-    total ? Math.round((count / total) * 100) : 0;
-
-  return (
-    <section className={`tv-wall-nps-breakdown${overview ? " prominent" : ""}`}>
-      <div className="tv-wall-nps-heading">
-        <span>NPS {overview ? "deste mês" : "do setor"}</span>
-        <strong>{formatMetric(data.nps)}</strong>
-        {overview && <span>em {formatMetric(data.responseCount)} respostas</span>}
-      </div>
-      <div className="tv-wall-nps-content">
-        <div
-          className="tv-wall-nps-track"
-          role="img"
-          aria-label={`Detratores ${percentage(detractors)}%, neutros ${percentage(neutrals)}%, promotores ${percentage(promoters)}%`}
-        >
-          <span className="detractors" style={{ width: `${total ? detractors / total * 100 : 0}%` }} />
-          <span className="neutrals" style={{ width: `${total ? neutrals / total * 100 : 0}%` }} />
-          <span className="promoters" style={{ width: `${total ? promoters / total * 100 : 0}%` }} />
-        </div>
-        <ul className="tv-wall-nps-legend">
-          <li><i className="detractors" />Detratores <strong>{percentage(detractors)}%</strong></li>
-          <li><i className="neutrals" />Neutros <strong>{percentage(neutrals)}%</strong></li>
-          <li><i className="promoters" />Promotores <strong>{percentage(promoters)}%</strong></li>
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function SatisfactionSummary({ data }: { data: DashboardData }) {
   const value = data.satisfaction;
   const displayed = value == null ? null : Math.round(value * 10) / 10;
-  const rating = displayed == null ? null : Math.min(5, Math.max(1, Math.round(displayed)));
+  const rating = displayed == null ? null : Math.round(displayed);
   const ratingCount = data.ratingDistribution.reduce((sum, item) => sum + item.count, 0);
   const positiveCount = data.ratingDistribution.reduce(
     (sum, item) => sum + (item.score >= 4 ? item.count : 0),
@@ -115,23 +71,30 @@ function SatisfactionSummary({ data }: { data: DashboardData }) {
 
   return (
     <section className="tv-wall-satisfaction" data-tone={rating === null || rating === 3 ? "neutral" : rating >= 4 ? "positive" : "negative"}>
-      <span>Média das notas de 1 a 5</span>
+      <h2>{title}</h2>
       <div className="tv-wall-satisfaction-summary">
-        {rating !== null && (
+        <div>
+          <p className="tv-wall-satisfaction-value">
+            <strong>{formatMetric(displayed, 1)}</strong>
+            <span>/ 5,0</span>
+          </p>
+          <p className="tv-wall-satisfaction-label">
+            {rating == null ? "Aguardando avaliações" : ratingFaceLabels[rating - 1]}
+          </p>
+        </div>
+        {rating != null && (
           <span className="tv-wall-satisfaction-face">
             <RatingFaceIcon index={rating - 1} />
           </span>
         )}
-        <strong>{formatMetric(displayed, 1)}</strong>
-        <b>{rating === null ? "Aguardando avaliações" : ratingFaceLabels[rating - 1]}</b>
       </div>
       <div className="tv-wall-satisfaction-track" aria-hidden="true">
         <span style={{ width: `${((value ?? 0) / 5) * 100}%` }} />
       </div>
       {ratingCount > 0 && (
-        <small>
+        <p className="tv-wall-satisfaction-note">
           {formatMetric(Math.round((positiveCount / ratingCount) * 100))}% das notas são positivas
-        </small>
+        </p>
       )}
     </section>
   );
@@ -145,24 +108,34 @@ function OverviewSlide({
   metrics: TVMetric[];
 }) {
   return (
-    <div className="tv-wall-overview">
-      {metrics.includes("nps") && <NpsSummary data={data} overview />}
+    <>
       {metrics.includes("satisfaction") && <SatisfactionSummary data={data} />}
-      <dl className="tv-wall-key-metrics" aria-label="Indicadores do período">
-        {metrics.includes("responses") && (
-          <div>
-            <dt>Respostas recebidas</dt>
-            <dd>{formatMetric(data.responseCount)}</dd>
-          </div>
-        )}
-        {metrics.includes("pending") && (
-          <div>
-            <dt>Manifestações pendentes</dt>
-            <dd>{formatMetric(data.pendingCount)}</dd>
-          </div>
-        )}
-      </dl>
-    </div>
+      {metrics.includes("trend") && (
+        <section className="tv-wall-trend">
+          <header>
+            <div>
+              <h2>Evolução das avaliações</h2>
+              <p>Histórico dos últimos seis meses</p>
+            </div>
+            <span className="tv-wall-sector-badge">Mensal</span>
+          </header>
+          <Evolution items={data.monthly} />
+        </section>
+      )}
+      {(metrics.includes("responses") || metrics.includes("nps") || metrics.includes("pending")) && (
+        <dl className="tv-wall-key-metrics" aria-label="Indicadores do período">
+          {metrics.includes("responses") && (
+            <div><dt>Respostas recebidas</dt><dd>{formatMetric(data.responseCount)}</dd></div>
+          )}
+          {metrics.includes("nps") && (
+            <div className="tv-wall-nps"><dt>NPS geral</dt><dd>{formatMetric(data.nps)}</dd></div>
+          )}
+          {metrics.includes("pending") && (
+            <div><dt>Manifestações pendentes</dt><dd>{formatMetric(data.pendingCount)}</dd></div>
+          )}
+        </dl>
+      )}
+    </>
   );
 }
 
@@ -176,38 +149,36 @@ function SectorSlide({
   metrics: TVMetric[];
 }) {
   return (
-    <div className="tv-wall-sector-slide">
-      <header className="tv-wall-sector-title">
-        <span>Resultados por setor</span>
-        <h2>{name}</h2>
-      </header>
-      <div className="tv-wall-sector-summaries">
-        {metrics.includes("satisfaction") && <SatisfactionSummary data={data} />}
-        {metrics.includes("nps") && <NpsSummary data={data} />}
-        {(metrics.includes("responses") || metrics.includes("pending")) && (
-          <dl className="tv-wall-key-metrics" aria-label={`Indicadores de ${name}`}>
-            {metrics.includes("responses") && (
-              <div><dt>Respostas</dt><dd>{formatMetric(data.responseCount)}</dd></div>
-            )}
-            {metrics.includes("pending") && (
-              <div><dt>Manifestações pendentes</dt><dd>{formatMetric(data.pendingCount)}</dd></div>
-            )}
-          </dl>
-        )}
-      </div>
+    <>
+      {metrics.includes("satisfaction") && (
+        <SatisfactionSummary data={data} title={`Satisfação geral · ${name}`} />
+      )}
       {metrics.includes("trend") && (
         <section className="tv-wall-trend">
           <header>
             <div>
-              <h2>Evolução das avaliações</h2>
-              <p>Histórico dos últimos seis meses</p>
+              <h2>Evolução das avaliações · {name}</h2>
+              <p>Histórico dos últimos seis meses neste setor</p>
             </div>
             <span className="tv-wall-sector-badge">Mensal</span>
           </header>
           <Evolution items={data.monthly} />
         </section>
       )}
-    </div>
+      {(metrics.includes("responses") || metrics.includes("nps") || metrics.includes("pending")) && (
+        <dl className="tv-wall-key-metrics" aria-label={`Indicadores de ${name}`}>
+          {metrics.includes("responses") && (
+            <div><dt>Respostas recebidas</dt><dd>{formatMetric(data.responseCount)}</dd></div>
+          )}
+          {metrics.includes("nps") && (
+            <div className="tv-wall-nps"><dt>NPS do setor</dt><dd>{formatMetric(data.nps)}</dd></div>
+          )}
+          {metrics.includes("pending") && (
+            <div><dt>Manifestações pendentes</dt><dd>{formatMetric(data.pendingCount)}</dd></div>
+          )}
+        </dl>
+      )}
+    </>
   );
 }
 
@@ -446,6 +417,7 @@ export function TVWall({
     ? sectorDashboards[currentSector.id] ?? null
     : data;
   const showParticipation = metrics.includes("sectors");
+  const hasIndicators = metrics.some((metric) => metric !== "sectors");
   const periodLabel = publicDisplay
     ? device?.periodRange ? formatPeriod(device.periodRange) : device?.periodLabel || "Período configurado"
     : filters
@@ -463,8 +435,6 @@ export function TVWall({
     day: "2-digit",
     month: "long",
   }).format(now);
-  const slideTitle = currentSector?.name ?? "Visão geral do mês";
-  const slidePosition = slideIndex + 1;
 
   async function toggleFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -480,7 +450,7 @@ export function TVWall({
         <div className="tv-wall-brand">
           <Brand />
           <div className="tv-wall-heading">
-            <h1>{slideTitle}</h1>
+            <h1>Experiência do paciente</h1>
             <p>
               {hospitalName} · {device?.name || "TV Wall"}
             </p>
@@ -529,7 +499,7 @@ export function TVWall({
 
       <main
         id="tv-wall-content"
-        className={`tv-wall-content${data && showParticipation ? " with-participation" : ""}`}
+        className={`tv-wall-content${data && hasIndicators && showParticipation ? " with-participation" : ""}`}
         tabIndex={-1}
       >
         {error && !data ? (
@@ -607,18 +577,6 @@ export function TVWall({
 
       <footer className="tv-wall-footer" aria-live="polite">
         <span>Dados consolidados, sem informações pessoais de pacientes.</span>
-        {slideshowSectors.length > 0 && (
-          <div className="tv-wall-slide-progress" aria-label={`Tela ${slidePosition} de ${slideshowSectors.length + 1}`}>
-            {Array.from({ length: slideshowSectors.length + 1 }, (_, index) => (
-              <span key={index} className="tv-wall-slide-progress-track">
-                <span
-                  className={index === slideIndex ? "active" : ""}
-                  style={index === slideIndex ? { animationDuration: `${slideSeconds}s` } : undefined}
-                />
-              </span>
-            ))}
-          </div>
-        )}
         <span>
           {error && data
             ? "A última atualização falhou; mantendo os dados anteriores."
