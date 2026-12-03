@@ -31,7 +31,13 @@ export function createTvWallController({ tvWall, readBody, rateLimit }) {
       return send({ device: result.device });
     },
     async display({ req, send }) {
-      return send(await tvWall.display(getTvToken(req)));
+      const url = new URL(req.url, "http://localhost");
+      return send(
+        await tvWall.display(
+          getTvToken(req),
+          url.searchParams.get("sectorId") || undefined,
+        ),
+      );
     },
   };
 }

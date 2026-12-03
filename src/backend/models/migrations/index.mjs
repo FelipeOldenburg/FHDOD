@@ -6,6 +6,7 @@ const migrations = [
   "003-tv-wall-devices.sql",
   "004-tv-qr-code.sql",
   "005-medical-schedules.sql",
+  "006-tv-slide-interval.sql",
 ];
 
 export async function migrateDatabase(db) {

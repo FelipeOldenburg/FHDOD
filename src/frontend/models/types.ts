@@ -140,6 +140,7 @@ export interface TVDevice {
   periodLabel?: string;
   periodRange?: Pick<Filters, "from" | "to">;
   refreshSeconds: number;
+  slideSeconds: number;
   status: TVDeviceStatus;
   pairedAt: string | null;
   lastSeenAt: string | null;
@@ -150,6 +151,7 @@ export interface TVDevice {
 export interface TVDisplayPayload {
   device: TVDevice;
   dashboard: DashboardData;
+  rotationSectors: { id: string; name: string }[];
   surveyTarget: { id: string; name: string; slug: string } | null;
   settings: { hospitalName: string };
 }

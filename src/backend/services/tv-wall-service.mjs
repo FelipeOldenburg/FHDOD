@@ -115,6 +115,8 @@ export function createTvWallService(
     if (!tvPeriods.includes(period)) fail(400, "Selecione um período válido.");
     const refreshSeconds = body.refreshSeconds ?? current.refresh_seconds ?? 30;
     integer(refreshSeconds, 15, 300, "Intervalo de atualização");
+    const slideSeconds = body.slideSeconds ?? current.slide_seconds ?? 20;
+    integer(slideSeconds, 15, 120, "Intervalo entre telas");
     return {
       name,
       allSectors,
@@ -123,6 +125,7 @@ export function createTvWallService(
       metrics,
       period,
       refreshSeconds,
+      slideSeconds,
     };
   }
 
@@ -169,6 +172,7 @@ export function createTvWallService(
       metrics: parse(row.metrics_json, tvMetrics),
       period: row.period,
       refreshSeconds: Number(row.refresh_seconds),
+      slideSeconds: Number(row.slide_seconds ?? 20),
       status,
       pairedAt: row.paired_at || null,
       lastSeenAt,
@@ -202,7 +206,7 @@ export function createTvWallService(
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + pairingLifetimeMs).toISOString();
     await run(
-      "INSERT INTO tv_devices(id,name,pairing_code_hash,pairing_expires_at,all_sectors,sector_ids_json,qr_sector_id,metrics_json,period,refresh_seconds,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO tv_devices(id,name,pairing_code_hash,pairing_expires_at,all_sectors,sector_ids_json,qr_sector_id,metrics_json,period,refresh_seconds,slide_seconds,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       id,
       config.name,
       pairingHash(code),
@@ -213,6 +217,7 @@ export function createTvWallService(
       JSON.stringify(config.metrics),
       config.period,
       config.refreshSeconds,
+      config.slideSeconds,
       user.id,
       now,
       now,
@@ -222,6 +227,7 @@ export function createTvWallService(
       allSectors: config.allSectors,
       sectorIds: config.sectorIds,
       qrSectorId: config.qrSectorId,
+      slideSeconds: config.slideSeconds,
     });
     return {
       device: view(await find(id), await sectorMap()),
@@ -236,7 +242,7 @@ export function createTvWallService(
     const config = await validateConfig(body, current);
     const now = new Date().toISOString();
     await run(
-      "UPDATE tv_devices SET name=?,all_sectors=?,sector_ids_json=?,qr_sector_id=?,metrics_json=?,period=?,refresh_seconds=?,updated_at=? WHERE id=?",
+      "UPDATE tv_devices SET name=?,all_sectors=?,sector_ids_json=?,qr_sector_id=?,metrics_json=?,period=?,refresh_seconds=?,slide_seconds=?,updated_at=? WHERE id=?",
       config.name,
       config.allSectors ? 1 : 0,
       JSON.stringify(config.sectorIds),
@@ -244,6 +250,7 @@ export function createTvWallService(
       JSON.stringify(config.metrics),
       config.period,
       config.refreshSeconds,
+      config.slideSeconds,
       now,
       id,
     );
@@ -255,6 +262,7 @@ export function createTvWallService(
       metrics: config.metrics,
       period: config.period,
       refreshSeconds: config.refreshSeconds,
+      slideSeconds: config.slideSeconds,
     });
     return view(await find(id), await sectorMap());
   }
@@ -341,7 +349,7 @@ export function createTvWallService(
     return row;
   }
 
-  async function display(token) {
+  async function display(token, requestedSectorId) {
     const row = await authenticate(token);
     const now = new Date().toISOString();
     await run("UPDATE tv_devices SET last_seen_at=? WHERE id=?", now, row.id);
@@ -354,10 +362,13 @@ export function createTvWallService(
         selectedIds,
       )
     ).map((item) => item.id);
+    if (requestedSectorId && !activeIds.includes(requestedSectorId))
+      fail(403, "Este setor não está habilitado nesta TV.");
     const filters = periodFilters(row.period);
     const url = new URL("http://localhost/api/dashboard");
     url.searchParams.set("from", filters.from);
     url.searchParams.set("to", filters.to);
+    if (requestedSectorId) url.searchParams.set("sectorId", requestedSectorId);
     const dashboard = await reports.dashboard(
       { id: `tv:${row.id}`, role: "viewer", sectorIds: activeIds },
       url,
@@ -378,6 +389,10 @@ export function createTvWallService(
         periodRange: { from: filters.from, to: filters.to },
       },
       dashboard,
+      rotationSectors: await all(
+        "SELECT id,name FROM sectors WHERE active=1 AND id=ANY(?::text[]) ORDER BY name",
+        activeIds,
+      ),
       surveyTarget: surveyTarget
         ? {
             id: surveyTarget.id,

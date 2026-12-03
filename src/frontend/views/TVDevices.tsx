@@ -42,6 +42,7 @@ type Draft = {
   metrics: TVMetric[];
   period: TVDevice["period"];
   refreshSeconds: number;
+  slideSeconds: number;
 };
 
 const allMetrics: { id: TVMetric; label: string; description: string }[] = [
@@ -72,6 +73,7 @@ const emptyDraft = (): Draft => ({
   metrics: allMetrics.map((metric) => metric.id),
   period: "current_month",
   refreshSeconds: 30,
+  slideSeconds: 20,
 });
 
 const toDraft = (device: TVDevice): Draft => ({
@@ -82,6 +84,7 @@ const toDraft = (device: TVDevice): Draft => ({
   metrics: device.metrics,
   period: device.period,
   refreshSeconds: device.refreshSeconds,
+  slideSeconds: device.slideSeconds,
 });
 
 const dateTime = (value?: string | null) =>
@@ -314,6 +317,7 @@ export function TVDevices({ data, notify }: TVDevicesProps) {
                           : "Últimos 30 dias"}
                     </span>
                     <span>Atualiza a cada {device.refreshSeconds}s</span>
+                    <span>Troca de tela a cada {device.slideSeconds}s</span>
                     <span>{device.metrics.length} indicadores</span>
                     <span>
                       {device.qrSectorName
@@ -427,6 +431,24 @@ export function TVDevices({ data, notify }: TVDevicesProps) {
                   <option value={60}>A cada 1 minuto</option>
                   <option value={120}>A cada 2 minutos</option>
                   <option value={300}>A cada 5 minutos</option>
+                </select>
+              </Field>
+              <Field label="Tempo em cada tela">
+                <select
+                  className="input"
+                  value={draft.slideSeconds}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      slideSeconds: Number(event.target.value),
+                    }))
+                  }
+                >
+                  <option value={15}>15 segundos</option>
+                  <option value={20}>20 segundos</option>
+                  <option value={30}>30 segundos</option>
+                  <option value={45}>45 segundos</option>
+                  <option value={60}>1 minuto</option>
                 </select>
               </Field>
             </div>
