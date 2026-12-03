@@ -143,7 +143,9 @@ function SectorRankingSlide({ data }: { data: DashboardData }) {
   const ranked = [...data.bySector]
     .filter((sector) => sector.satisfaction != null && sector.count > 0)
     .sort((a, b) => (b.satisfaction ?? 0) - (a.satisfaction ?? 0) || b.count - a.count)
-    .slice(0, 5);
+    .slice(0, 6);
+  const podium = ranked.slice(0, 3);
+  const remaining = ranked.slice(3);
 
   return (
     <section className="tv-wall-ranking" aria-labelledby="tv-wall-ranking-title">
@@ -155,25 +157,34 @@ function SectorRankingSlide({ data }: { data: DashboardData }) {
         <span className="tv-wall-sector-badge">Ranking</span>
       </header>
       {ranked.length ? (
-        <ol className="tv-wall-ranking-list">
-          {ranked.map((sector, index) => {
+        <>
+          <ol className="tv-wall-podium">
+            {podium.map((sector, index) => {
             const rating = Math.max(1, Math.min(5, Math.round(sector.satisfaction ?? 1)));
             return (
-              <li key={sector.id}>
-                <span className="tv-wall-ranking-position">{index + 1}</span>
-                <span className="tv-wall-ranking-face"><RatingFaceIcon index={rating - 1} /></span>
-                <span className="tv-wall-ranking-name">{sector.name}</span>
-                <span className="tv-wall-ranking-score">
-                  <strong>{formatMetric(sector.satisfaction, 1)}</strong>
-                  <small>{formatMetric(sector.count)} {sector.count === 1 ? "avaliação" : "avaliações"}</small>
-                </span>
-                <span className="tv-wall-ranking-track" aria-hidden="true">
-                  <span style={{ width: `${Math.max(0, Math.min(100, ((sector.satisfaction ?? 0) / 5) * 100))}%` }} />
-                </span>
+              <li className={`tv-wall-podium-card tv-wall-podium-card-${index + 1}`} key={sector.id}>
+                <span className="tv-wall-podium-place">{index + 1}º lugar</span>
+                <span className="tv-wall-podium-face"><RatingFaceIcon index={rating - 1} /></span>
+                <strong className="tv-wall-podium-score">{formatMetric(sector.satisfaction, 1)}<small>/5</small></strong>
+                <span className="tv-wall-podium-name">{sector.name}</span>
+                <span className="tv-wall-podium-count">{formatMetric(sector.count)} {sector.count === 1 ? "avaliação" : "avaliações"}</span>
               </li>
             );
-          })}
-        </ol>
+            })}
+          </ol>
+          {remaining.length > 0 && (
+            <ol className="tv-wall-ranking-rest" start={4}>
+              {remaining.map((sector, index) => (
+                <li key={sector.id}>
+                  <span>{index + 4}º</span>
+                  <strong>{sector.name}</strong>
+                  <span>{formatMetric(sector.count)} {sector.count === 1 ? "avaliação" : "avaliações"}</span>
+                  <b>{formatMetric(sector.satisfaction, 1)}<small>/5</small></b>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
       ) : (
         <p className="tv-wall-ranking-empty">Ainda não há avaliações suficientes para formar o ranking.</p>
       )}
@@ -181,35 +192,42 @@ function SectorRankingSlide({ data }: { data: DashboardData }) {
   );
 }
 
-function RatingDistributionSlide({ data }: { data: DashboardData }) {
-  const total = data.ratingDistribution.reduce((sum, item) => sum + item.count, 0);
-  const lowRatings = data.ratingDistribution
-    .filter((item) => item.score <= 2)
-    .reduce((sum, item) => sum + item.count, 0);
+function ResponsesBySectorSlide({ data }: { data: DashboardData }) {
+  const sectors = [...data.bySector].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
+  const total = sectors.reduce((sum, sector) => sum + sector.count, 0);
+  const maximum = Math.max(1, ...sectors.map((sector) => sector.count));
 
   return (
-    <section className="tv-wall-rating-distribution" aria-labelledby="tv-wall-rating-title">
+    <section className="tv-wall-response-by-sector" aria-labelledby="tv-wall-sector-responses-title">
       <header>
         <div>
-          <h2 id="tv-wall-rating-title">Como os pacientes avaliaram</h2>
-          <p>Distribuição das notas recebidas no período</p>
+          <h2 id="tv-wall-sector-responses-title">Respostas por setor</h2>
+          <p>Volume e satisfação média no período</p>
         </div>
-        <span className="tv-wall-sector-badge">{formatMetric(total)} {total === 1 ? "avaliação" : "avaliações"}</span>
+        <span className="tv-wall-sector-badge">{formatMetric(total)} {total === 1 ? "resposta" : "respostas"}</span>
       </header>
-      <ol className="tv-wall-rating-list">
-        {[...data.ratingDistribution].sort((a, b) => b.score - a.score).map((item) => (
-          <li key={item.score}>
-            <span className="tv-wall-rating-face"><RatingFaceIcon index={item.score - 1} /></span>
-            <span className="tv-wall-rating-label">{item.score} · {ratingFaceLabels[item.score - 1]}</span>
-            <span className="tv-wall-rating-track" aria-hidden="true">
-              <span style={{ width: `${total ? (item.count / total) * 100 : 0}%` }} />
-            </span>
-            <strong className="tv-wall-rating-count">{formatMetric(item.count)}</strong>
-          </li>
-        ))}
+      <ol className="tv-wall-sector-response-list">
+        {sectors.map((sector, index) => {
+          const rating = sector.satisfaction == null ? null : Math.max(1, Math.min(5, Math.round(sector.satisfaction)));
+          return (
+            <li key={sector.id}>
+              <div className="tv-wall-sector-response-heading">
+                <span className="tv-wall-sector-response-name">{sector.name}</span>
+                <span className="tv-wall-sector-response-meta">
+                  {rating != null && <RatingFaceIcon index={rating - 1} />}
+                  <span>{sector.satisfaction == null ? "Sem notas" : `${formatMetric(sector.satisfaction, 1)} / 5`}</span>
+                </span>
+                <strong>{formatMetric(sector.count)}</strong>
+              </div>
+              <div className="tv-wall-sector-response-track" role="img" aria-label={`${sector.count} respostas, ${total ? Math.round((sector.count / total) * 100) : 0}% do total`}>
+                <span className={index === 0 && sector.count > 0 ? "leader" : ""} style={{ width: `${(sector.count / maximum) * 100}%` }} />
+              </div>
+            </li>
+          );
+        })}
       </ol>
-      <p className="tv-wall-rating-attention">
-        {formatMetric(lowRatings)} {lowRatings === 1 ? "avaliação" : "avaliações"} com nota baixa (1 ou 2)
+      <p className="tv-wall-sector-response-footnote">
+        {total ? `${formatMetric(sectors.filter((sector) => sector.count > 0).length)} setores receberam respostas` : "As respostas aparecerão aqui quando forem recebidas."}
       </p>
     </section>
   );
@@ -497,7 +515,7 @@ export function TVWall({
               <div className="tv-wall-indicators" aria-live="polite">
                 {slideIndex === 0 && <OverviewSlide data={displayData} metrics={metrics} />}
                 {slideIndex === 1 && <SectorRankingSlide data={displayData} />}
-                {slideIndex === 2 && <RatingDistributionSlide data={displayData} />}
+                {slideIndex === 2 && <ResponsesBySectorSlide data={displayData} />}
               </div>
             )}
           </>

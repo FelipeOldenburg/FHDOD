@@ -177,7 +177,7 @@
 .tv-wall-satisfaction,
 .tv-wall-trend,
 .tv-wall-ranking,
-.tv-wall-rating-distribution,
+.tv-wall-response-by-sector,
 .tv-wall-key-metrics,
 .tv-wall-participation,
 .tv-wall-message {
@@ -190,7 +190,7 @@
 .tv-wall-satisfaction,
 .tv-wall-trend,
 .tv-wall-ranking,
-.tv-wall-rating-distribution {
+.tv-wall-response-by-sector {
   padding: clamp(18px, 1.45vw, 48px) var(--wall-card-padding);
 }
 
@@ -200,7 +200,7 @@
 }
 
 .tv-wall-ranking,
-.tv-wall-rating-distribution {
+.tv-wall-response-by-sector {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -208,7 +208,7 @@
 }
 
 .tv-wall-ranking > header,
-.tv-wall-rating-distribution > header {
+.tv-wall-response-by-sector > header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -216,112 +216,237 @@
 }
 
 .tv-wall-ranking h2,
-.tv-wall-rating-distribution h2 {
+.tv-wall-response-by-sector h2 {
   font-size: clamp(22px, 1.7vw, 54px);
   line-height: 1.2;
   letter-spacing: -0.03em;
 }
 
 .tv-wall-ranking header p,
-.tv-wall-rating-distribution header p {
+.tv-wall-response-by-sector header p {
   margin-top: 6px;
   color: var(--wall-muted);
   font-size: clamp(13px, 0.95vw, 32px);
 }
 
-.tv-wall-ranking-list,
-.tv-wall-rating-list {
+.tv-wall-podium {
   display: grid;
   flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-content: center;
-  gap: clamp(15px, 1.5vw, 42px);
-  margin: clamp(22px, 2vw, 64px) 0;
+  align-items: stretch;
+  gap: clamp(12px, 1vw, 30px);
+  margin: clamp(18px, 1.5vw, 48px) 0 clamp(10px, 0.75vw, 24px);
   padding: 0;
   list-style: none;
 }
 
-.tv-wall-ranking-list > li {
-  display: grid;
-  grid-template-columns: clamp(34px, 3vw, 82px) clamp(44px, 4.2vw, 116px) minmax(0, 1fr) auto;
-  grid-template-rows: auto clamp(7px, 0.5vw, 15px);
+.tv-wall-podium-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  column-gap: clamp(12px, 1.2vw, 34px);
-  row-gap: 10px;
-}
-
-.tv-wall-ranking-position {
-  grid-row: 1 / 3;
-  color: var(--wall-muted);
-  font-size: clamp(20px, 1.6vw, 52px);
-  font-weight: 700;
+  justify-content: center;
+  padding: clamp(16px, 1.5vw, 44px) clamp(10px, 1vw, 30px);
+  border: 1px solid var(--wall-line);
+  border-top: 4px solid #ecc2cc;
+  border-radius: clamp(14px, 1vw, 26px);
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(35 36 41 / 4%);
   text-align: center;
 }
 
-.tv-wall-ranking-face,
-.tv-wall-rating-face {
-  display: block;
+.tv-wall-podium-card-1 {
+  border-color: #efc2cc;
+  border-top-color: var(--wall-red);
+  background: linear-gradient(180deg, #fff7f8, #fff 48%);
+  box-shadow: 0 14px 34px rgb(155 0 27 / 9%);
+  transform: translateY(-8px);
 }
 
-.tv-wall-ranking-face {
-  grid-row: 1 / 3;
-  width: 100%;
+.tv-wall-podium-place {
+  padding: 0.42em 0.8em;
+  border-radius: 999px;
+  background: #f8e7ec;
+  color: var(--wall-red);
+  font-size: clamp(11px, 0.78vw, 24px);
+  font-weight: 700;
 }
 
-.tv-wall-ranking-face svg,
-.tv-wall-rating-face svg {
+.tv-wall-podium-face {
+  width: clamp(50px, 4.6vw, 132px);
+  margin-block: clamp(12px, 1vw, 30px) clamp(6px, 0.5vw, 16px);
+}
+
+.tv-wall-podium-face svg {
   display: block;
   width: 100%;
   height: auto;
 }
 
-.tv-wall-ranking-name {
+.tv-wall-podium-score {
+  color: var(--wall-ink);
+  font-size: clamp(30px, 2.5vw, 78px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.tv-wall-podium-card-1 .tv-wall-podium-score {
+  color: var(--wall-red);
+}
+
+.tv-wall-podium-score small,
+.tv-wall-ranking-rest b small {
+  margin-left: 3px;
+  color: var(--wall-muted);
+  font-size: 0.48em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.tv-wall-podium-name {
+  max-width: 100%;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 1.05vw, 34px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tv-wall-podium-count {
+  margin-top: 5px;
+  color: var(--wall-muted);
+  font-size: clamp(11px, 0.76vw, 24px);
+}
+
+.tv-wall-ranking-rest {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 0.7vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-wall-ranking-rest li {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(8px, 0.8vw, 24px);
+  padding: clamp(10px, 0.8vw, 24px) clamp(12px, 1vw, 28px);
+  border: 1px solid var(--wall-line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.tv-wall-ranking-rest li > span:first-child {
+  color: var(--wall-red);
+  font-weight: 750;
+}
+
+.tv-wall-ranking-rest li > strong {
   min-width: 0;
   overflow: hidden;
-  font-size: clamp(17px, 1.28vw, 42px);
-  font-weight: 650;
+  font-size: clamp(14px, 0.95vw, 30px);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tv-wall-ranking-score {
+.tv-wall-ranking-rest li > span:nth-child(3) {
+  color: var(--wall-muted);
+  font-size: clamp(11px, 0.75vw, 22px);
+  white-space: nowrap;
+}
+
+.tv-wall-ranking-rest li > b {
+  color: var(--wall-red);
+  font-size: clamp(15px, 1vw, 32px);
+  white-space: nowrap;
+}
+
+.tv-wall-ranking-rest li > b small {
+  font-size: 0.68em;
+}
+
+.tv-wall-response-by-sector {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  align-items: flex-end;
-  grid-column: 4;
-  grid-row: 1;
+  min-height: 0;
 }
 
-.tv-wall-ranking-score strong {
-  font-size: clamp(22px, 1.8vw, 56px);
-  line-height: 1.1;
+.tv-wall-sector-response-list {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: clamp(13px, 1.15vw, 34px);
+  margin: clamp(20px, 1.65vw, 50px) 0 clamp(12px, 1vw, 30px);
+  padding: 0;
+  list-style: none;
 }
 
-.tv-wall-ranking-score small {
-  margin-top: 4px;
+.tv-wall-sector-response-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(12px, 1.2vw, 34px);
+  margin-bottom: 7px;
+}
+
+.tv-wall-sector-response-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: clamp(16px, 1.12vw, 36px);
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-wall-sector-response-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--wall-muted);
   font-size: clamp(11px, 0.78vw, 24px);
+  white-space: nowrap;
 }
 
-.tv-wall-ranking-track,
-.tv-wall-rating-track {
-  display: block;
+.tv-wall-sector-response-meta svg {
+  width: clamp(22px, 1.7vw, 52px);
+  height: auto;
+}
+
+.tv-wall-sector-response-heading > strong {
+  min-width: 2ch;
+  font-size: clamp(17px, 1.25vw, 40px);
+  text-align: end;
+}
+
+.tv-wall-sector-response-track {
+  height: clamp(8px, 0.58vw, 18px);
   overflow: hidden;
-  height: clamp(7px, 0.5vw, 15px);
   border-radius: 999px;
-  background: #ebe9eb;
+  background: #efedef;
 }
 
-.tv-wall-ranking-track {
-  grid-column: 3 / 5;
-  grid-row: 2;
-}
-
-.tv-wall-ranking-track span,
-.tv-wall-rating-track span {
+.tv-wall-sector-response-track span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #d98b9b, var(--wall-red));
+  background: #e8a0af;
+  transition: width 400ms ease;
+}
+
+.tv-wall-sector-response-track span.leader {
+  background: var(--wall-red);
+}
+
+.tv-wall-sector-response-footnote {
+  padding-top: clamp(10px, 0.85vw, 26px);
+  border-top: 1px solid var(--wall-line);
+  color: var(--wall-muted);
+  font-size: clamp(12px, 0.85vw, 26px);
 }
 
 .tv-wall-ranking-empty {
@@ -331,35 +456,6 @@
   color: var(--wall-muted);
   font-size: clamp(15px, 1vw, 32px);
   text-align: center;
-}
-
-.tv-wall-rating-list {
-  gap: clamp(10px, 0.9vw, 26px);
-}
-
-.tv-wall-rating-list > li {
-  display: grid;
-  grid-template-columns: clamp(40px, 3.7vw, 104px) minmax(115px, 0.8fr) minmax(100px, 1fr) clamp(30px, 2.5vw, 72px);
-  align-items: center;
-  gap: clamp(10px, 1vw, 28px);
-}
-
-.tv-wall-rating-label {
-  font-size: clamp(14px, 1.05vw, 34px);
-  font-weight: 550;
-}
-
-.tv-wall-rating-count {
-  font-size: clamp(16px, 1.2vw, 38px);
-  text-align: end;
-}
-
-.tv-wall-rating-attention {
-  padding-top: clamp(12px, 1vw, 30px);
-  border-top: 1px solid var(--wall-line);
-  color: var(--wall-red);
-  font-size: clamp(14px, 1vw, 32px);
-  font-weight: 600;
 }
 
 .tv-wall-satisfaction h2,
