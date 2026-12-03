@@ -139,46 +139,79 @@ function OverviewSlide({
   );
 }
 
-function SectorSlide({
-  name,
-  data,
-  metrics,
-}: {
-  name: string;
-  data: DashboardData;
-  metrics: TVMetric[];
-}) {
+function SectorRankingSlide({ data }: { data: DashboardData }) {
+  const ranked = [...data.bySector]
+    .filter((sector) => sector.satisfaction != null && sector.count > 0)
+    .sort((a, b) => (b.satisfaction ?? 0) - (a.satisfaction ?? 0) || b.count - a.count)
+    .slice(0, 5);
+
   return (
-    <>
-      {metrics.includes("satisfaction") && (
-        <SatisfactionSummary data={data} title={`Satisfação geral · ${name}`} />
+    <section className="tv-wall-ranking" aria-labelledby="tv-wall-ranking-title">
+      <header>
+        <div>
+          <h2 id="tv-wall-ranking-title">Setores mais bem avaliados</h2>
+          <p>Ordenados pela média das avaliações no período</p>
+        </div>
+        <span className="tv-wall-sector-badge">Ranking</span>
+      </header>
+      {ranked.length ? (
+        <ol className="tv-wall-ranking-list">
+          {ranked.map((sector, index) => {
+            const rating = Math.max(1, Math.min(5, Math.round(sector.satisfaction ?? 1)));
+            return (
+              <li key={sector.id}>
+                <span className="tv-wall-ranking-position">{index + 1}</span>
+                <span className="tv-wall-ranking-face"><RatingFaceIcon index={rating - 1} /></span>
+                <span className="tv-wall-ranking-name">{sector.name}</span>
+                <span className="tv-wall-ranking-score">
+                  <strong>{formatMetric(sector.satisfaction, 1)}</strong>
+                  <small>{formatMetric(sector.count)} {sector.count === 1 ? "avaliação" : "avaliações"}</small>
+                </span>
+                <span className="tv-wall-ranking-track" aria-hidden="true">
+                  <span style={{ width: `${Math.max(0, Math.min(100, ((sector.satisfaction ?? 0) / 5) * 100))}%` }} />
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="tv-wall-ranking-empty">Ainda não há avaliações suficientes para formar o ranking.</p>
       )}
-      {metrics.includes("trend") && (
-        <section className="tv-wall-trend">
-          <header>
-            <div>
-              <h2>Evolução das avaliações · {name}</h2>
-              <p>Histórico dos últimos seis meses neste setor</p>
-            </div>
-            <span className="tv-wall-sector-badge">Mensal</span>
-          </header>
-          <Evolution items={data.monthly} />
-        </section>
-      )}
-      {(metrics.includes("responses") || metrics.includes("nps") || metrics.includes("pending")) && (
-        <dl className="tv-wall-key-metrics" aria-label={`Indicadores de ${name}`}>
-          {metrics.includes("responses") && (
-            <div><dt>Respostas recebidas</dt><dd>{formatMetric(data.responseCount)}</dd></div>
-          )}
-          {metrics.includes("nps") && (
-            <div className="tv-wall-nps"><dt>NPS do setor</dt><dd>{formatMetric(data.nps)}</dd></div>
-          )}
-          {metrics.includes("pending") && (
-            <div><dt>Manifestações pendentes</dt><dd>{formatMetric(data.pendingCount)}</dd></div>
-          )}
-        </dl>
-      )}
-    </>
+    </section>
+  );
+}
+
+function RatingDistributionSlide({ data }: { data: DashboardData }) {
+  const total = data.ratingDistribution.reduce((sum, item) => sum + item.count, 0);
+  const lowRatings = data.ratingDistribution
+    .filter((item) => item.score <= 2)
+    .reduce((sum, item) => sum + item.count, 0);
+
+  return (
+    <section className="tv-wall-rating-distribution" aria-labelledby="tv-wall-rating-title">
+      <header>
+        <div>
+          <h2 id="tv-wall-rating-title">Como os pacientes avaliaram</h2>
+          <p>Distribuição das notas recebidas no período</p>
+        </div>
+        <span className="tv-wall-sector-badge">{formatMetric(total)} {total === 1 ? "avaliação" : "avaliações"}</span>
+      </header>
+      <ol className="tv-wall-rating-list">
+        {[...data.ratingDistribution].sort((a, b) => b.score - a.score).map((item) => (
+          <li key={item.score}>
+            <span className="tv-wall-rating-face"><RatingFaceIcon index={item.score - 1} /></span>
+            <span className="tv-wall-rating-label">{item.score} · {ratingFaceLabels[item.score - 1]}</span>
+            <span className="tv-wall-rating-track" aria-hidden="true">
+              <span style={{ width: `${total ? (item.count / total) * 100 : 0}%` }} />
+            </span>
+            <strong className="tv-wall-rating-count">{formatMetric(item.count)}</strong>
+          </li>
+        ))}
+      </ol>
+      <p className="tv-wall-rating-attention">
+        {formatMetric(lowRatings)} {lowRatings === 1 ? "avaliação" : "avaliações"} com nota baixa (1 ou 2)
+      </p>
+    </section>
   );
 }
 
@@ -196,15 +229,7 @@ export function TVWall({
   onUnpaired?: (message?: string) => void;
 }) {
   const [data, setData] = useState<DashboardData | null>(null);
-  const [rotationSectors, setRotationSectors] = useState<
-    TVDisplayPayload["rotationSectors"]
-  >([]);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [sectorDashboards, setSectorDashboards] = useState<
-    Record<string, DashboardData>
-  >({});
-  const [loadingSectorId, setLoadingSectorId] = useState("");
-  const [sectorError, setSectorError] = useState("");
   const [device, setDevice] = useState<TVDevice | null>(null);
   const [publicSurveyTarget, setPublicSurveyTarget] = useState<
     TVDisplayPayload["surveyTarget"]
@@ -247,8 +272,6 @@ export function TVWall({
         const payload = result as TVDisplayPayload;
         setData(payload.dashboard);
         setDevice(payload.device);
-        setRotationSectors(payload.rotationSectors);
-        setSectorDashboards({});
         setPublicSurveyTarget(payload.surveyTarget);
         setHospitalName(payload.settings.hospitalName);
       } else {
@@ -257,7 +280,6 @@ export function TVWall({
           `/api/dashboard${filterQuery(filters)}`,
         );
         setData(next);
-        setSectorDashboards({});
       }
       setLastUpdated(new Date());
     } catch (cause) {
@@ -268,87 +290,14 @@ export function TVWall({
     }
   }, [filters, onUnpaired, publicDisplay]);
 
-  const previewSectors = useMemo(() => {
-    const sectors = bootstrap?.sectors.filter((sector) => sector.active) ?? [];
-    if (filters?.sectorId && filters.sectorId !== "all")
-      return sectors.filter((sector) => sector.id === filters.sectorId);
-    return sectors;
-  }, [bootstrap, filters?.sectorId]);
-  const slideshowSectors = useMemo(
-    () =>
-      publicDisplay
-        ? rotationSectors
-        : previewSectors.map(({ id, name }) => ({ id, name })),
-    [previewSectors, publicDisplay, rotationSectors],
-  );
-  const currentSector = useMemo(
-    () => (slideIndex === 0 ? null : slideshowSectors[slideIndex - 1] ?? null),
-    [slideIndex, slideshowSectors],
-  );
   const slideSeconds = device?.slideSeconds ?? 20;
 
-  const loadSectorDashboard = useCallback(async (sectorId: string) => {
-    if (publicDisplay) {
-      const response = await fetch(
-        `/api/public/tv/dashboard?sectorId=${encodeURIComponent(sectorId)}`,
-        { credentials: "same-origin" },
-      );
-      const result = (await response.json().catch(() => ({}))) as
-        | TVDisplayPayload
-        | { error?: string };
-      if (!response.ok)
-        throw new Error(
-          "error" in result && result.error
-            ? result.error
-            : "Não foi possível carregar os indicadores deste setor.",
-        );
-      return (result as TVDisplayPayload).dashboard;
-    }
-    if (!filters) throw new Error("Período do TV Wall não informado.");
-    return api<DashboardData>(
-      `/api/dashboard${filterQuery({ ...filters, sectorId })}`,
-    );
-  }, [filters, publicDisplay]);
-
   useEffect(() => {
-    if (slideshowSectors.length < 1) {
-      setSlideIndex(0);
-      return;
-    }
-    setSlideIndex((current) => Math.min(current, slideshowSectors.length));
     const interval = window.setInterval(() => {
-      setSlideIndex((current) => (current + 1) % (slideshowSectors.length + 1));
+      setSlideIndex((current) => (current + 1) % 3);
     }, slideSeconds * 1000);
     return () => window.clearInterval(interval);
-  }, [slideSeconds, slideshowSectors.length]);
-
-  useEffect(() => {
-    if (!currentSector || sectorDashboards[currentSector.id]) {
-      setLoadingSectorId("");
-      setSectorError("");
-      return;
-    }
-    let active = true;
-    setLoadingSectorId(currentSector.id);
-    setSectorError("");
-    void loadSectorDashboard(currentSector.id)
-      .then((result) => {
-        if (active)
-          setSectorDashboards((current) => ({
-            ...current,
-            [currentSector.id]: result,
-          }));
-      })
-      .catch((cause) => {
-        if (active) setSectorError((cause as Error).message);
-      })
-      .finally(() => {
-        if (active) setLoadingSectorId("");
-      });
-    return () => {
-      active = false;
-    };
-  }, [currentSector, loadSectorDashboard, sectorDashboards]);
+  }, [slideSeconds]);
 
   useEffect(() => {
     void load(true);
@@ -413,9 +362,7 @@ export function TVWall({
   }, [qrHref]);
   const qrDataUrl = qr.href === qrHref ? qr.dataUrl : "";
   const metrics = device?.metrics ?? ALL_METRICS;
-  const displayData = currentSector
-    ? sectorDashboards[currentSector.id] ?? null
-    : data;
+  const displayData = data;
   const showParticipation = metrics.includes("sectors");
   const hasIndicators = metrics.some((metric) => metric !== "sectors");
   const periodLabel = publicDisplay
@@ -436,7 +383,7 @@ export function TVWall({
     month: "long",
   }).format(now);
   const slidePosition = slideIndex + 1;
-  const slideCount = slideshowSectors.length + 1;
+  const slideCount = 3;
 
   async function toggleFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -546,31 +493,11 @@ export function TVWall({
                 </div>
               </section>
             )}
-            {currentSector && !displayData && (
-              <section
-                className="tv-wall-message"
-                role={sectorError ? "alert" : "status"}
-                aria-busy={loadingSectorId === currentSector.id}
-              >
-                <h2>
-                  {sectorError
-                    ? `Não foi possível carregar ${currentSector.name}`
-                    : `Carregando ${currentSector.name}…`}
-                </h2>
-                {sectorError && <p>{sectorError}</p>}
-              </section>
-            )}
             {displayData && (
               <div className="tv-wall-indicators" aria-live="polite">
-                {currentSector ? (
-                  <SectorSlide
-                    name={currentSector.name}
-                    data={displayData}
-                    metrics={metrics}
-                  />
-                ) : (
-                  <OverviewSlide data={displayData} metrics={metrics} />
-                )}
+                {slideIndex === 0 && <OverviewSlide data={displayData} metrics={metrics} />}
+                {slideIndex === 1 && <SectorRankingSlide data={displayData} />}
+                {slideIndex === 2 && <RatingDistributionSlide data={displayData} />}
               </div>
             )}
           </>
@@ -581,22 +508,20 @@ export function TVWall({
         <span className="tv-wall-footer-note">
           Dados consolidados, sem informações pessoais de pacientes.
         </span>
-        {slideshowSectors.length > 0 && (
-          <div
-            className="tv-wall-slide-progress"
-            role="img"
-            aria-label={`Tela ${slidePosition} de ${slideCount}`}
-          >
-            {Array.from({ length: slideCount }, (_, index) => (
-              <span className="tv-wall-slide-track" key={index}>
-                <span
-                  className={index === slideIndex ? "active" : ""}
-                  style={index === slideIndex ? { animationDuration: `${slideSeconds}s` } : undefined}
-                />
-              </span>
-            ))}
-          </div>
-        )}
+        <div
+          className="tv-wall-slide-progress"
+          role="img"
+          aria-label={`Tela ${slidePosition} de ${slideCount}`}
+        >
+          {Array.from({ length: slideCount }, (_, index) => (
+            <span className="tv-wall-slide-track" key={index}>
+              <span
+                className={index === slideIndex ? "active" : ""}
+                style={index === slideIndex ? { animationDuration: `${slideSeconds}s` } : undefined}
+              />
+            </span>
+          ))}
+        </div>
         <span className="tv-wall-footer-updated">
           {error && data
             ? "A última atualização falhou; mantendo os dados anteriores."

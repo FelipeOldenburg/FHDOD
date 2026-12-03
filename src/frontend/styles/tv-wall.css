@@ -176,6 +176,8 @@
 
 .tv-wall-satisfaction,
 .tv-wall-trend,
+.tv-wall-ranking,
+.tv-wall-rating-distribution,
 .tv-wall-key-metrics,
 .tv-wall-participation,
 .tv-wall-message {
@@ -186,13 +188,178 @@
 }
 
 .tv-wall-satisfaction,
-.tv-wall-trend {
+.tv-wall-trend,
+.tv-wall-ranking,
+.tv-wall-rating-distribution {
   padding: clamp(18px, 1.45vw, 48px) var(--wall-card-padding);
 }
 
 .tv-wall-indicators > :only-child,
 .tv-wall-trend {
   flex: 1;
+}
+
+.tv-wall-ranking,
+.tv-wall-rating-distribution {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tv-wall-ranking > header,
+.tv-wall-rating-distribution > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tv-wall-ranking h2,
+.tv-wall-rating-distribution h2 {
+  font-size: clamp(22px, 1.7vw, 54px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.tv-wall-ranking header p,
+.tv-wall-rating-distribution header p {
+  margin-top: 6px;
+  color: var(--wall-muted);
+  font-size: clamp(13px, 0.95vw, 32px);
+}
+
+.tv-wall-ranking-list,
+.tv-wall-rating-list {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: clamp(15px, 1.5vw, 42px);
+  margin: clamp(22px, 2vw, 64px) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-wall-ranking-list > li {
+  display: grid;
+  grid-template-columns: clamp(34px, 3vw, 82px) clamp(44px, 4.2vw, 116px) minmax(0, 1fr) auto;
+  grid-template-rows: auto clamp(7px, 0.5vw, 15px);
+  align-items: center;
+  column-gap: clamp(12px, 1.2vw, 34px);
+  row-gap: 10px;
+}
+
+.tv-wall-ranking-position {
+  grid-row: 1 / 3;
+  color: var(--wall-muted);
+  font-size: clamp(20px, 1.6vw, 52px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.tv-wall-ranking-face,
+.tv-wall-rating-face {
+  display: block;
+}
+
+.tv-wall-ranking-face {
+  grid-row: 1 / 3;
+  width: 100%;
+}
+
+.tv-wall-ranking-face svg,
+.tv-wall-rating-face svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tv-wall-ranking-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: clamp(17px, 1.28vw, 42px);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-wall-ranking-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.tv-wall-ranking-score strong {
+  font-size: clamp(22px, 1.8vw, 56px);
+  line-height: 1.1;
+}
+
+.tv-wall-ranking-score small {
+  margin-top: 4px;
+  color: var(--wall-muted);
+  font-size: clamp(11px, 0.78vw, 24px);
+}
+
+.tv-wall-ranking-track,
+.tv-wall-rating-track {
+  display: block;
+  overflow: hidden;
+  height: clamp(7px, 0.5vw, 15px);
+  border-radius: 999px;
+  background: #ebe9eb;
+}
+
+.tv-wall-ranking-track {
+  grid-column: 3 / 5;
+  grid-row: 2;
+}
+
+.tv-wall-ranking-track span,
+.tv-wall-rating-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d98b9b, var(--wall-red));
+}
+
+.tv-wall-ranking-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--wall-muted);
+  font-size: clamp(15px, 1vw, 32px);
+  text-align: center;
+}
+
+.tv-wall-rating-list {
+  gap: clamp(10px, 0.9vw, 26px);
+}
+
+.tv-wall-rating-list > li {
+  display: grid;
+  grid-template-columns: clamp(40px, 3.7vw, 104px) minmax(115px, 0.8fr) minmax(100px, 1fr) clamp(30px, 2.5vw, 72px);
+  align-items: center;
+  gap: clamp(10px, 1vw, 28px);
+}
+
+.tv-wall-rating-label {
+  font-size: clamp(14px, 1.05vw, 34px);
+  font-weight: 550;
+}
+
+.tv-wall-rating-count {
+  font-size: clamp(16px, 1.2vw, 38px);
+  text-align: end;
+}
+
+.tv-wall-rating-attention {
+  padding-top: clamp(12px, 1vw, 30px);
+  border-top: 1px solid var(--wall-line);
+  color: var(--wall-red);
+  font-size: clamp(14px, 1vw, 32px);
+  font-weight: 600;
 }
 
 .tv-wall-satisfaction h2,
