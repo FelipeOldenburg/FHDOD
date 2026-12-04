@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação de sugestões e relato opcional</title>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import PatientSurvey from "../views/PatientSurvey.tsx";
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const app = document.getElementById("app");
+  const root = createRoot(app);
+  const originalFetch = window.fetch;
+  const question = { id: "rating", type: "rating", text: "Como foi a limpeza do ambiente?", category: "Higiene/Limpeza", options: [] };
+  const questions = [question, { id: "nps", type: "nps", text: "Recomendação", category: "NPS", options: [] }];
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const button = (name) => [...app.querySelectorAll("button")].find((item) => item.textContent.trim() === name || item.getAttribute("aria-label") === name);
+  const click = async (name) => { const item = button(name); check(item && !item.disabled, `Botão indisponível: ${name}`); await act(async () => item.click()); };
+  try {
+    window.fetch = async (url, options = {}) => {
+      const path = String(url);
+      const body = path.includes("/sectors/")
+        ? { sector: { id: "s", name: "Setor fictício" }, survey: { questions }, questions, settings: { commentLimit: 1000 } }
+        : path.endsWith("/responses") && options.method === "POST" ? { id: "r", token: "fake", questions } : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    await act(async () => root.render(createElement(PatientSurvey, { slug: "ficticio" })));
+    for (let i = 0; i < 50 && !button("Iniciar pesquisa"); i++) await act(async () => new Promise((r) => setTimeout(r, 20)));
+    await click("Iniciar pesquisa");
+    await click("Continuar");
+    await click("2 — Ruim");
+    const section = app.querySelector(".patient-inline-comment");
+    check(section?.textContent.includes("Quer contar mais?"), "Relato opcional não é destacado após nota baixa");
+    check(section.contains(document.activeElement) && document.activeElement.tagName !== "TEXTAREA", "Foco não sinaliza o bloco sem abrir teclado");
+    const rect = document.activeElement.getBoundingClientRect();
+    check(rect.top >= 0 && rect.bottom <= innerHeight, "Bloco de relato não foi trazido à área visível");
+    const field = section.querySelector("textarea");
+    const options = [...section.querySelectorAll(".patient-suggestions button")];
+    const suggestion = options.find((item) => /limpeza/i.test(item.textContent));
+    check(suggestion, "Sugestões não refletem a pergunta sobre limpeza");
+    check(Boolean(section.querySelector(".patient-suggestions").compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING), "Sugestões não aparecem antes do campo");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    await act(async () => { setter.call(field, "Texto pessoal."); field.dispatchEvent(new Event("input", { bubbles: true })); });
+    check(!suggestion.disabled, "Sugestão não pode ser combinada com texto existente");
+    await act(async () => suggestion.click());
+    check(field.value.startsWith("Texto pessoal.") && field.value.includes(suggestion.textContent.trim()), "Sugestão não foi adicionada preservando texto");
+    const first = field.value;
+    if (!suggestion.disabled) await act(async () => suggestion.click());
+    check(field.value === first, "Sugestão repetida foi duplicada");
+    const second = options.find((item) => item !== suggestion && !item.disabled);
+    check(second, "Segunda sugestão não está disponível");
+    await act(async () => second.click());
+    check(field.value.startsWith(first) && field.value.includes(second.textContent.trim()), "Segunda sugestão não foi combinada");
+    await act(async () => { setter.call(field, "x".repeat(999)); field.dispatchEvent(new Event("input", { bubbles: true })); });
+    check(options.every((item) => item.disabled) && field.value.length === 999, "Limite não impediu nova sugestão sem truncar o texto");
+    document.getElementById("result").textContent = "PASSOU: relato visível, foco e sugestões contextuais combináveis.";
+    document.body.dataset.testResult = "passed";
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally {
+    await act(async () => root.unmount());
+    window.fetch = originalFetch;
+  }
+</script>
+</html>

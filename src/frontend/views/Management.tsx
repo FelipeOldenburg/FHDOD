@@ -32,7 +32,6 @@ import {
   PageTitle,
   Field,
   FilterHeader,
-  Help,
   PasswordField,
 } from "../components/components";
 import { Pagination } from "../components/Pagination";
@@ -1090,10 +1089,10 @@ function OmbudsmanContent({ data, filters, notify }: CommonProps) {
     <>
       <PageTitle
         title="Ouvidoria"
+        help="O comentário sobre o atendimento gera uma manifestação; respostas de texto das perguntas não geram manifestação. O pedido de retorno é opcional. O telefone fica restrito à Ouvidoria e ao Super Admin. O comentário original não pode ser alterado; o acompanhamento usa situação e nota interna."
         description="Gerencie manifestações, acompanhe atendimentos e mantenha cada solicitação sob controle."
         mobileContext="Central de atendimento"
       />
-      <Help>O comentário sobre o atendimento gera uma manifestação; respostas de texto das perguntas não geram manifestação. O pedido de retorno é opcional. O telefone fica restrito à Ouvidoria e ao Super Admin. O comentário original não pode ser alterado; o acompanhamento usa situação e nota interna.</Help>
       <FormError value={error} />
       {!data.permissions.canViewManifestations ? (
         <EmptyState

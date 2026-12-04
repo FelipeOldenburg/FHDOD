@@ -11,6 +11,7 @@ import {
   CalendarClock,
   ChartNoAxesColumn,
   Check,
+  CircleHelp,
   ChevronDown,
   ClipboardList,
   FileBarChart2,
@@ -52,6 +53,7 @@ import { TVDevices } from "../views/TVDevices";
 import { TVPairing } from "../views/TVPairing";
 import { TVWall } from "../views/TVWall";
 import { Schedules } from "../views/Schedules";
+import { HelpPage } from "../views/HelpPage";
 import type { Bootstrap, Filters, User } from "../models/types";
 
 const roleNames = {
@@ -670,6 +672,10 @@ function AdminApp() {
                       Dispositivos TV Wall
                     </button>
                   )}
+                  <button onClick={() => navigate("/ajuda")}>
+                    <CircleHelp size={16} />
+                    Ajuda
+                  </button>
                   <button onClick={() => void logout()}>
                     <LogOut size={16} />
                     Sair
@@ -748,6 +754,9 @@ function AdminApp() {
               </button>
             </div>
             <div className="rail-group">
+              <button onClick={() => navigate("/ajuda")} className={route === "/ajuda" ? "active" : ""} aria-label="Ajuda">
+                <CircleHelp size={19} strokeWidth={1.6} />
+              </button>
               <button
                 onClick={() => navigate("/configuracoes")}
                 className={route === "/configuracoes" ? "active" : ""}
@@ -928,6 +937,8 @@ function AdminApp() {
               <Users {...props} />
             ) : route === "/relatorios" ? (
               <Reports {...props} />
+            ) : route === "/ajuda" ? (
+              <HelpPage />
             ) : route === "/configuracoes" ? (
               <SettingsPanel {...props} />
             ) : route === "/escalas" &&

@@ -3819,14 +3819,23 @@ th[aria-sort] .table-sort {
 }
 .rail-group button:hover::after, .rail-group button:focus-visible::after { visibility: visible; }
 .rail-group button[data-tooltip-dismissed="true"]::after { visibility: hidden; }
-.context-help { position: relative; margin: 8px 0; font-size: 13px; line-height: 1.5; }
-.context-help summary { color: var(--red-dark); cursor: pointer; width: fit-content; min-height: 44px; padding: 12px 8px; font-weight: 600; }
-.context-help summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.context-help > div { margin-top: 8px; max-width: 65ch; color: #404148; }
-.filters-header .context-help { flex: 1; }
+.context-help { display: inline-flex; vertical-align: middle; font-size: initial; }
+.context-help-trigger { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--red-dark); cursor: pointer; }
+.context-help-trigger > span { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid currentColor; border-radius: 50%; font-size: 14px; font-weight: 700; }
+.context-help-trigger:focus-visible, .context-help-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.context-help-panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; z-index: 1000; padding: 18px; border: 0; border-radius: 12px; background: #fff; color: #26272b; box-shadow: 0 8px 28px #26272b40; font-size: 14px; line-height: 1.5; }
+.context-help-close { float: right; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -10px -10px 0 8px; padding: 0; border: 0; background: transparent; color: #26272b; cursor: pointer; }
 @media (max-width: 650px) {
-  .satisfaction-card .context-help summary, .satisfaction-card .context-help > div { color: inherit; }
+  .satisfaction-card .context-help-trigger { color: #fff; }
   .mobile-navigation--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .mobile-navigation button { width: 100%; max-width: none; height: auto; min-height: 52px; gap: 2px; }
   .mobile-navigation button span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; overflow-wrap: anywhere; font-size: 10px; line-height: 1.1; }
 }
+.help-guide { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 32px; }
+.help-guide nav ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.help-guide nav a { display: inline-block; padding: 6px 0; color: var(--red-dark); }
+.help-guide section { max-width: 75ch; scroll-margin-top: 20px; }
+.help-guide section + section { margin-top: 24px; }
+.help-guide section h2 { font-size: 17px; margin: 0 0 8px; }
+.help-guide section p { line-height: 1.6; color: #404148; }
+@media (max-width: 650px) { .help-guide { grid-template-columns: 1fr; gap: 24px; } .help-guide section { scroll-margin-top: 96px; } .help-guide nav a { min-height: 44px; padding: 11px 0; } }

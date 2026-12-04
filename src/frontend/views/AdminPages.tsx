@@ -21,7 +21,6 @@ import {
   EmptyState,
   Field,
   FilterHeader,
-  Help,
   Loading,
   Modal,
   PageTitle,
@@ -242,11 +241,11 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
   return (
     <div className="dashboard-grid">
       <Card
-        title="NPS geral"
+        title="NPS geral" help="NPS = porcentagem de promotores (notas 9 e 10) menos porcentagem de detratores (0 a 6), entre as pesquisas enviadas. Notas 7 e 8 são neutras. O resultado é arredondado e varia de -100 a 100."
         subtitle="Recomendação dos pacientes"
         className="nps-card"
       >
-        <Help>NPS = porcentagem de promotores (notas 9 e 10) menos porcentagem de detratores (0 a 6), entre as pesquisas enviadas. Notas 7 e 8 são neutras. O resultado é arredondado e varia de -100 a 100.</Help>
+
         <div className="nps-value">
           <span>NPS</span>
           <strong>{formatNumber(stats.nps)}</strong>
@@ -257,7 +256,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
           </small>
         </div>
       </Card>
-      <Card title="Respostas recebidas" className="responses-card">
+      <Card title="Respostas recebidas" help="Quantidade de pesquisas enviadas nos setores e período selecionados. Pesquisas parciais não entram nesta contagem." className="responses-card">
         <div className="metric-line">
           <strong>{formatNumber(responseCount)}</strong>
         </div>
@@ -268,20 +267,20 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
         </small>
       </Card>
       <Card
-        title="Evolução das avaliações"
+        title="Evolução das avaliações" help="O histórico mostra os seis meses até o mês final selecionado, inclusive."
         subtitle="Histórico dos últimos seis meses"
         className="evolution-card"
       >
-        <Help>O histórico mostra os seis meses até o mês final selecionado, inclusive.</Help>
+
         <span className="chart-period">Mensal</span>
         <Evolution items={stats.monthly} />
       </Card>
       <Card
-        title="Satisfação geral"
+        title="Satisfação geral" help="Média de todas as respostas de 1 a 5 nas pesquisas enviadas. Uma pesquisa pode contribuir com mais de uma avaliação."
         subtitle="Média das avaliações"
         className="satisfaction-card"
       >
-        <Help>Média de todas as respostas de 1 a 5 nas pesquisas enviadas. Uma pesquisa pode contribuir com mais de uma avaliação.</Help>
+
         <div className="satisfaction-value">
           <strong className={stats.satisfaction == null ? "is-empty" : ""}>
             {stats.satisfaction == null
@@ -296,8 +295,8 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
             : `${formatNumber(stats.positivePercent)}% de promotores no NPS`}
         </p>
       </Card>
-      <Card title="Manifestações pendentes" className="pending-card">
-        <Help>Manifestações ainda não resolvidas. A consulta depende das permissões do perfil.</Help>
+      <Card title="Manifestações pendentes" help="Manifestações ainda não resolvidas. A consulta depende das permissões do perfil." className="pending-card">
+
         <button
           className="metric-action"
           onClick={() => onNavigate("/ouvidoria")}
@@ -318,6 +317,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
       </Card>
       <Card
         title="Últimas avaliações"
+        help="Mostra as avaliações mais recentes no período, incluindo pesquisas parciais e enviadas, conforme os setores autorizados."
         subtitle="Respostas recentes no período"
         className="recent-card"
       >
@@ -325,6 +325,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
       </Card>
       <Card
         title="Respostas por setor"
+        help="Quantidade de pesquisas enviadas por setor no período. A lista pode incluir setores autorizados sem respostas."
         subtitle="Distribuição no período"
         className="by-sector-card"
       >
@@ -972,11 +973,11 @@ function ResultResponses({
 
   return (
     <Card
-      title="Avaliações recebidas"
+      title="Avaliações recebidas" help="Respostas parciais foram iniciadas, mas ainda não enviadas. As recebidas foram enviadas e compõem os indicadores. Avaliações críticas usam o limite de atenção configurado, que pode ser diferente dos detratores do NPS."
       subtitle="Abra uma avaliação para consultar as respostas originais."
       className="results-responses-card"
     >
-      <Help>Respostas parciais foram iniciadas, mas ainda não enviadas. As recebidas foram enviadas e compõem os indicadores. Avaliações críticas usam o limite de atenção configurado, que pode ser diferente dos detratores do NPS.</Help>
+
       <div className="record-filters" ref={listStart}>
         <Field label="Tipo de avaliação">
           <select className="input" value={review} onChange={(event) => onReview(event.target.value)}>
@@ -1040,6 +1041,7 @@ export function Results(props: AdminProps) {
   const title = (
     <PageTitle
       title="Resultados"
+      help="O NPS é a porcentagem de notas 9 e 10 menos a de notas 0 a 6; notas 7 e 8 são neutras. A satisfação é a média de todas as notas de 1 a 5 em pesquisas enviadas. O limite das avaliações críticas é configurável."
       description="Analise as avaliações por setor e período."
       mobileContext="Análise de experiência"
       action={
@@ -1070,7 +1072,6 @@ export function Results(props: AdminProps) {
   return (
     <>
       {title}
-      <Help>O NPS é a porcentagem de notas 9 e 10 menos a de notas 0 a 6; notas 7 e 8 são neutras. A satisfação é a média de todas as notas de 1 a 5 em pesquisas enviadas. O limite das avaliações críticas é configurável.</Help>
       <dl className="results-metrics" aria-label="Resumo do período">
           <div>
             <dt>Respostas</dt>

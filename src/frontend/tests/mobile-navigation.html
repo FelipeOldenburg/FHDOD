@@ -25,7 +25,15 @@
     const nav = document.querySelector(".mobile-navigation");
     if (!nav?.querySelector('[aria-label="Setores"]')) throw new Error("Super Admin sem acesso a Setores na navegação móvel");
     if (!nav.querySelector('[aria-label="Ouvidoria"]')) throw new Error("Super Admin sem acesso a Ouvidoria na navegação móvel");
-    document.getElementById("result").textContent = "PASSOU: Setores e Ouvidoria na navegação móvel.";
+    const railHelp = document.querySelector('.side-rail button[aria-label="Ajuda"]');
+    if (!railHelp) throw new Error("Ajuda ausente da barra lateral");
+    await act(async () => document.querySelector(".profile-button").click());
+    const menuHelp = [...document.querySelectorAll(".profile-menu button")].find((item) => item.textContent.trim() === "Ajuda");
+    if (!menuHelp) throw new Error("Ajuda ausente do menu de perfil no celular");
+    await act(async () => menuHelp.click());
+    if (!document.querySelector(".route-content h1")?.textContent.includes("Ajuda")) throw new Error("Manual de ajuda não abriu");
+    if (!document.querySelector(".route-content")?.textContent.includes("NPS")) throw new Error("Manual não explica indicadores");
+    document.getElementById("result").textContent = "PASSOU: Setores, Ouvidoria, Ajuda e manual.";
     document.body.dataset.testResult = "passed";
   } catch (error) {
     document.getElementById("result").textContent = `FALHOU: ${error.message}`;

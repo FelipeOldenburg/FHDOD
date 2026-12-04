@@ -32,19 +32,37 @@ function dayBeforeToday(offset = 0) {
   return date.toISOString().slice(0, 10);
 }
 
-const openStarters = ["Minha experiência foi…", "Gostaria de contar que…", "Uma sugestão é…"];
-const commentSuggestions = ["Fui tratado(a) com respeito.", "Recebi informações claras sobre o atendimento.", "Gostaria de receber informações mais claras.", "O tempo de espera poderia melhorar."];
+const suggestionTopics = [
+  { label: "limpeza", match: /limpeza|higiene|limpo|banheiro/, phrases: ["A limpeza do ambiente estava adequada.", "A limpeza do ambiente poderia melhorar.", "Gostaria de encontrar os banheiros mais limpos."] },
+  { label: "espera", match: /espera|demora|tempo|fila/, phrases: ["Recebi informações sobre o tempo de espera.", "O tempo de espera poderia melhorar.", "Gostaria de receber uma previsão de atendimento."] },
+  { label: "alimentação", match: /alimenta|refeic|comida/, phrases: ["A alimentação atendeu às minhas necessidades.", "Gostaria de receber mais informações sobre a alimentação.", "A qualidade da alimentação poderia melhorar."] },
+  { label: "estrutura", match: /estrutura|instalac|conforto|ambiente|quarto/, phrases: ["O ambiente estava confortável durante meu atendimento.", "As instalações poderiam ser mais confortáveis.", "Gostaria de melhorias na estrutura do ambiente."] },
+  { label: "informações", match: /informac|explica|duvida|orientac|comunicac/, phrases: ["Consegui esclarecer minhas dúvidas.", "Recebi informações claras sobre o atendimento.", "Gostaria de receber explicações mais claras."] },
+  { label: "recepção", match: /recepc|acolh|entrada/, phrases: ["Fui bem recebido(a) na chegada.", "Gostaria de receber orientações mais claras na recepção.", "O atendimento na recepção poderia melhorar."] },
+  { label: "equipe", match: /equipe|enferm|medic|profission|atendimento|tratamento/, phrases: ["Fui tratado(a) com respeito pela equipe.", "A equipe ouviu minhas necessidades.", "Gostaria de mais atenção durante o atendimento."] },
+] as const;
+const generalSuggestions = ["Fui tratado(a) com respeito.", "Recebi informações claras sobre o atendimento.", "Gostaria de receber informações mais claras.", "O atendimento poderia melhorar."];
 
-function Suggestions({ value, onSelect, disabled, limit, target, comment = false }: { value: string; onSelect: (value: string) => void; disabled: boolean; limit: number; target: string; comment?: boolean }) {
+function Suggestions({ value, onSelect, disabled, limit, target, question, sector }: { value: string; onSelect: (value: string) => void; disabled: boolean; limit: number; target: string; question?: Question; sector: string }) {
+  const normalized = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const topic = [question?.text, question?.category].filter(Boolean).map((text) => suggestionTopics.find((item) => item.match.test(normalized(text!)))).find(Boolean);
+  const phrases = topic?.phrases ?? generalSuggestions;
+  const append = (phrase: string) => `${value}${value && !value.endsWith("\n") ? "\n" : ""}${phrase}`;
+  const used = (phrase: string) => value.includes(phrase);
   return (
     <div className="patient-suggestions">
-      <span>{comment ? "Escolha somente se representa sua experiência. Você pode editar a frase." : "Escolha um começo de frase e complete com suas palavras."}</span>
-      {value.length === 0 && <div>
-        {(comment ? commentSuggestions : openStarters).map((text) => (
-          <button key={text} type="button" disabled={disabled || value.length > 0 || text.length > limit} onClick={() => { onSelect(text); document.getElementById(target)?.focus(); }}>{text}</button>
-        ))}
-      </div>}
-      {value.length > 0 && <small>As sugestões ficam disponíveis quando o campo está vazio.</small>}
+      <strong>{topic ? `Sugestões sobre ${topic.label}` : `Sugestões gerais sobre o atendimento em ${sector}`}</strong>
+      <span>Escolha somente frases que representem sua experiência. Você pode combinar e editar.</span>
+      <div>{phrases.map((text) => (
+        <button key={text} type="button" disabled={disabled || used(text) || append(text).length > limit} onClick={() => {
+          const next = append(text);
+          onSelect(next);
+          const field = document.getElementById(target) as HTMLTextAreaElement | null;
+          field?.focus();
+          requestAnimationFrame(() => field?.setSelectionRange(next.length, next.length));
+        }}>{text}</button>
+      ))}</div>
+      {phrases.some((text) => !used(text) && append(text).length > limit) && <small>Algumas frases não cabem no limite deste campo.</small>}
     </div>
   );
 }
@@ -69,6 +87,8 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [failedAnswer, setFailedAnswer] = useState<Value | undefined>();
+  const [pendingAnswer, setPendingAnswer] = useState<{ questionId: string; value: Value } | null>(null);
+  const [savingAnswer, setSavingAnswer] = useState(false);
   const [autoResetPaused, setAutoResetPaused] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
   const drafts = useRef<Record<string, Draft>>({});
@@ -79,18 +99,20 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   );
   const headingRef = useRef<HTMLHeadingElement>(null);
   const requestInFlight = useRef(false);
-  const restoreAnswerFocus = useRef(false);
+  const commentHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusComment = useRef(false);
   const currentQuestion = questions[questionIndex];
   const npsQuestion = questions.find((item) => item.type === "nps");
   const nps = npsQuestion ? values[npsQuestion.id] : undefined;
   const currentValue = currentQuestion ? values[currentQuestion.id] : undefined;
-  const showComment = typeof currentValue === "number" && (
-    (currentQuestion?.type === "rating" && currentValue <= 2) ||
-    (currentQuestion?.type === "nps" && currentValue <= 6)
+  const displayedValue = pendingAnswer && pendingAnswer.questionId === currentQuestion?.id ? pendingAnswer.value : currentValue;
+  const showComment = typeof displayedValue === "number" && (
+    (currentQuestion?.type === "rating" && displayedValue <= 2) ||
+    (currentQuestion?.type === "nps" && displayedValue <= 6)
   );
   const commentLimit = context?.settings?.commentLimit ?? 1000;
   const autoResetSeconds = context?.settings?.autoResetSeconds ?? 10;
-  const busyMessage = !busy
+  const busyMessage = savingAnswer ? "Salvando sua resposta…" : !busy
     ? ""
     : stage === "context"
       ? "Iniciando pesquisa…"
@@ -163,7 +185,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
     setValues((previous) => ({ ...previous, [currentQuestion.id]: value }));
     queueDraft(`question:${currentQuestion.id}`, {
       questionId: currentQuestion.id,
-      value: openStarters.includes(value.trim()) ? "" : value,
+      value,
     });
   }
 
@@ -251,12 +273,11 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   }, [stage, questionIndex]);
 
   useEffect(() => {
-    if (busy || !restoreAnswerFocus.current) return;
-    restoreAnswerFocus.current = false;
-    if (showComment && document.activeElement === document.body) {
-      document.querySelector<HTMLButtonElement>('.patient-answer-area button[aria-pressed="true"]')?.focus();
-    }
-  }, [busy, showComment]);
+    if (!focusComment.current || !showComment || !commentHeadingRef.current) return;
+    focusComment.current = false;
+    commentHeadingRef.current.focus({ preventScroll: true });
+    commentHeadingRef.current.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [pendingAnswer, currentQuestion?.id, showComment, savingAnswer]);
 
   useEffect(() => {
     if (stage !== "thanks" || autoResetPaused) return;
@@ -285,11 +306,15 @@ export default function PatientSurvey({ slug }: { slug: string }) {
     setDraftText("");
     setError("");
     setFailedAnswer(undefined);
+    setPendingAnswer(null);
+    focusComment.current = false;
+    setSavingAnswer(false);
     setAutoResetPaused(false);
     setStage("welcome");
   }
 
   function nextQuestion() {
+    setPendingAnswer(null);
     void saveAllDrafts();
     setFailedAnswer(undefined);
     setError("");
@@ -346,7 +371,9 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   async function answer(value: Value) {
     if (!session || !currentQuestion || requestInFlight.current) return;
     requestInFlight.current = true;
-    setBusy(true);
+    setSavingAnswer(true);
+    focusComment.current = typeof value === "number" && ((currentQuestion.type === "rating" && value <= 2) || (currentQuestion.type === "nps" && value <= 6));
+    setPendingAnswer({ questionId: currentQuestion.id, value });
     setError("");
     setFailedAnswer(undefined);
     try {
@@ -355,26 +382,23 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         body: { token: session.token, questionId: currentQuestion.id, value },
       });
       setValues((previous) => ({ ...previous, [currentQuestion.id]: value }));
-      if (typeof value === "number" && (
+      setPendingAnswer(null);
+      if (!(typeof value === "number" && (
         (currentQuestion.type === "rating" && value <= 2) ||
         (currentQuestion.type === "nps" && value <= 6)
-      )) restoreAnswerFocus.current = true;
-      else nextQuestion();
+      ))) nextQuestion();
     } catch (failure) {
       setFailedAnswer(value);
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Não foi possível salvar a resposta. Tente novamente.",
-      );
+      setError(failure instanceof Error ? failure.message : "Não foi possível salvar a resposta. Tente novamente.");
     } finally {
       requestInFlight.current = false;
-      setBusy(false);
+      setSavingAnswer(false);
     }
   }
 
   function back() {
-    if (busy) return;
+    if (busy || savingAnswer) return;
+    setPendingAnswer(null);
     void saveAllDrafts();
     if (stage === "comment") {
       setQuestionIndex(questions.length - 1);
@@ -451,7 +475,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
       {failedAnswer !== undefined && (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || savingAnswer}
           onClick={() => void answer(failedAnswer)}
         >
           Tentar novamente
@@ -465,6 +489,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
       <label className="patient-comment-label" htmlFor="patient-comment-text">
         Comentário sobre seu atendimento (opcional)
       </label>
+      <Suggestions value={comment} onSelect={updateComment} disabled={busy} limit={commentLimit} target="patient-comment-text" question={stage === "question" ? currentQuestion : undefined} sector={context?.sector.name ?? "seu setor"} />
       <div className="patient-comment-input">
         <textarea
           id="patient-comment-text"
@@ -481,7 +506,6 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         </small>
       </div>
       <p className="patient-comment-context">Este comentário acompanha toda a pesquisa. {stage === "question" && "Você pode continuar escrevendo nas próximas perguntas. "}O texto é salvo enquanto você escreve; só gera uma manifestação ao concluir.</p>
-      <Suggestions value={comment} onSelect={updateComment} disabled={busy} limit={commentLimit} target="patient-comment-text" comment />
       {comment.trim() && (
         <label className="patient-field patient-comment-kind">
           Como você descreve seu comentário?
@@ -740,16 +764,16 @@ export default function PatientSurvey({ slug }: { slug: string }) {
             role="group"
             aria-labelledby="patient-question-title"
             aria-describedby={currentQuestion.type === "nps" ? "patient-question-hint patient-answer-hint" : "patient-answer-hint"}
-            aria-busy={busy}
+            aria-busy={busy || savingAnswer}
           >
             {currentQuestion.type === "rating" ? (
               <RatingFaces
                 value={
-                  typeof values[currentQuestion.id] === "number"
-                    ? Number(values[currentQuestion.id])
+                  typeof displayedValue === "number"
+                    ? displayedValue
                     : undefined
                 }
-                disabled={busy}
+                disabled={busy || savingAnswer}
                 onChange={(value: number) => void answer(value)}
               />
             ) : currentQuestion.type === "nps" ? (
@@ -759,12 +783,12 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                     <button
                       key={score}
                       type="button"
-                      disabled={busy}
+                      disabled={busy || savingAnswer}
                       className={
-                        values[currentQuestion.id] === score ? "selected" : ""
+                        displayedValue === score ? "selected" : ""
                       }
                       aria-label={`Nota ${score}`}
-                      aria-pressed={values[currentQuestion.id] === score}
+                      aria-pressed={displayedValue === score}
                       onClick={() => void answer(score)}
                     >
                       {score}
@@ -781,8 +805,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                 className="patient-text-answer"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (openStarters.includes(draftText.trim())) setError("Complete a frase com suas palavras ou apague para pular.");
-                  else void (async () => {
+                  void (async () => {
                     setBusy(true);
                     const saved = await saveDraft(`question:${currentQuestion.id}`);
                     setBusy(false);
@@ -793,6 +816,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                 <label className="sr-only" htmlFor="patient-question-text">
                   {currentQuestion.text} (opcional)
                 </label>
+                <Suggestions value={draftText} onSelect={updateText} disabled={busy} limit={commentLimit} target="patient-question-text" question={currentQuestion} sector={context.sector.name} />
                 <textarea
                   id="patient-question-text"
                   aria-describedby="patient-answer-hint patient-question-limit"
@@ -806,7 +830,6 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                 <small id="patient-question-limit" data-speech-ignore>
                   {draftText.length}/{commentLimit}
                 </small>
-                <Suggestions value={draftText} onSelect={updateText} disabled={busy} limit={commentLimit} target="patient-question-text" />
                 <button
                   className="patient-primary"
                   disabled={busy}
@@ -829,7 +852,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                       values[currentQuestion.id] === option ? "selected" : ""
                     }
                     aria-pressed={values[currentQuestion.id] === option}
-                    disabled={busy}
+                    disabled={busy || savingAnswer}
                     onClick={() => void answer(option)}
                   >
                     {option}
@@ -838,10 +861,10 @@ export default function PatientSurvey({ slug }: { slug: string }) {
               </div>
             )}
           </div>
-          <p className="sr-only" role="status">{showComment && !busy && failedAnswer === undefined ? "Resposta salva. Você pode deixar comentário e contato opcionais antes de continuar." : ""}</p>
-          {showComment && <section className="patient-inline-comment" aria-label="Comentário sobre o atendimento">{commentFields}</section>}
+          <p className="sr-only" role="status">{showComment ? savingAnswer ? "Nota selecionada. Salvando resposta." : failedAnswer === undefined ? "Resposta salva. Você pode deixar comentário e contato opcionais antes de continuar." : "" : ""}</p>
+          {showComment && <section className="patient-inline-comment" aria-labelledby="patient-inline-title"><h2 id="patient-inline-title" ref={commentHeadingRef} tabIndex={-1}>Quer contar mais? (opcional)</h2><p>Se quiser, conte o que aconteceu e peça retorno antes de continuar.</p>{savingAnswer && <p>Salvando sua resposta…</p>}{failedAnswer !== undefined && errorMessage}{commentFields}</section>}
           <div className="patient-save-state" aria-hidden="true">
-            {busy ? (
+            {(busy || savingAnswer) ? (
               <>
                 <LoaderCircle size={18} className="spinner" />
                 {busyMessage}
@@ -851,22 +874,22 @@ export default function PatientSurvey({ slug }: { slug: string }) {
             )}
           </div>
           {draftMessage}
-          {errorMessage}
+          {!showComment && errorMessage}
           <div className="patient-question-actions">
             <button
               className="patient-back"
-              disabled={busy}
+              disabled={busy || savingAnswer}
               type="button"
               onClick={back}
             >
               <ArrowLeft aria-hidden="true" />
               Voltar
             </button>
-            {(currentQuestion.type !== "nps" || currentValue !== undefined) && (
+            {(currentQuestion.type !== "nps" || currentValue !== undefined || pendingAnswer !== null) && (
               <button
                 className="patient-skip"
                 type="button"
-                disabled={busy || (currentQuestion.type === "nps" && failedAnswer !== undefined)}
+                disabled={busy || savingAnswer || (currentQuestion.type === "nps" && failedAnswer !== undefined)}
                 onClick={nextQuestion}
               >
                 {failedAnswer !== undefined

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação de ajuda flutuante</title>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import { Help } from "../components/components.tsx";
+  import "../styles/styles.css";
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const app = document.getElementById("app");
+  const root = createRoot(app);
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  try {
+    await act(async () => root.render(createElement("section", null,
+      createElement("h2", null, "Indicador de teste", createElement(Help, { label: "indicador de teste" }, "Explicação fictícia.")),
+      createElement("p", { id: "after" }, "Conteúdo abaixo"),
+      createElement("button", { id: "outside", type: "button" }, "Outro controle")
+    )));
+    const trigger = app.querySelector('button[aria-label="Ajuda sobre indicador de teste"]');
+    check(trigger, "Ajuda não apresenta botão ? acessível junto ao título");
+    const before = app.querySelector("#after").getBoundingClientRect().top;
+    await act(async () => trigger.click());
+    const panel = document.querySelector('[role="dialog"]');
+    check(panel && panel.textContent.includes("Explicação fictícia"), "Painel de ajuda não abriu");
+    check(document.activeElement === panel, "O foco não entrou no painel de ajuda");
+    check(["absolute", "fixed"].includes(getComputedStyle(panel).position), "Ajuda não está flutuante");
+    check(app.querySelector("#after").getBoundingClientRect().top === before, "Abrir ajuda deslocou o conteúdo");
+    const rect = panel.getBoundingClientRect();
+    check(rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight, "Painel de ajuda saiu da tela");
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    check(!document.querySelector('[role="dialog"]'), "Escape não fechou a ajuda");
+    check(document.activeElement === trigger, "Escape não devolveu o foco ao botão");
+    await act(async () => trigger.click());
+    await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    check(!document.querySelector('[role="dialog"]'), "Clique fora não fechou a ajuda");
+    await act(async () => trigger.click());
+    await act(async () => app.querySelector("#outside").focus());
+    check(!document.querySelector('[role="dialog"]') && document.activeElement.id === "outside", "Sair do painel não fechou a ajuda ou roubou o foco");
+    document.getElementById("result").textContent = "PASSOU: botão, painel flutuante, tela, Escape, foco e clique fora.";
+    document.body.dataset.testResult = "passed";
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally { await act(async () => root.unmount()); }
+</script>
+</html>

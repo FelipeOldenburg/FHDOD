@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação de notas pendentes</title>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import PatientSurvey from "../views/PatientSurvey.tsx";
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const app = document.getElementById("app");
+  const root = createRoot(app);
+  const originalFetch = window.fetch;
+  const questions = [
+    { id: "rating", type: "rating", text: "Como foi a recepção?", category: "Recepção", options: [] },
+    { id: "nps", type: "nps", text: "Recomendação", category: "NPS", options: [] },
+  ];
+  let release;
+  let failRating = true;
+  let delayNps = true;
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const button = (name) => [...app.querySelectorAll("button")].find((item) => item.textContent.trim() === name || item.getAttribute("aria-label") === name);
+  const click = async (name) => { const item = button(name); check(item && !item.disabled, `Botão indisponível: ${name}`); await act(async () => item.click()); };
+  const result = (status = 200) => new Response(JSON.stringify(status === 200 ? {} : { error: "Erro fictício na nota" }), { status, headers: { "Content-Type": "application/json" } });
+  try {
+    window.fetch = async (url, options = {}) => {
+      const path = String(url);
+      if (options.method === "PUT") {
+        const body = JSON.parse(options.body);
+        if (body.questionId === "rating" && failRating) { failRating = false; return new Promise((resolve) => { release = () => resolve(result(500)); }); }
+        if (body.questionId === "nps" && delayNps) { delayNps = false; return new Promise((resolve) => { release = () => resolve(result()); }); }
+        return result();
+      }
+      const body = path.includes("/sectors/") ? { sector: { id: "s", name: "Setor fictício" }, survey: { questions }, questions } : path.endsWith("/responses") && options.method === "POST" ? { id: "r", token: "fake", questions } : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    await act(async () => root.render(createElement(PatientSurvey, { slug: "ficticio" })));
+    for (let i = 0; i < 50 && !button("Iniciar pesquisa"); i++) await act(async () => new Promise((r) => setTimeout(r, 20)));
+    await click("Iniciar pesquisa");
+    await click("Continuar");
+    await click("2 — Ruim");
+    check(release && app.querySelector(".patient-inline-comment"), "Relato não abriu enquanto a nota estava pendente");
+    check(button("Continuar").disabled, "Avanço foi liberado antes de salvar a nota");
+    const field = app.querySelector("#patient-comment-text");
+    check(!field.disabled, "Comentário foi bloqueado pelo salvamento da nota");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    await act(async () => { setter.call(field, "Relato em andamento."); field.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => release());
+    check(app.textContent.includes("Erro fictício na nota") && !button("Pular pergunta").disabled, "Pergunta opcional não pode ser pulada após falha");
+    check(field.value === "Relato em andamento.", "Falha na nota perdeu o comentário");
+    await click("Tentar novamente");
+    await click("Continuar");
+    await click("Nota 0");
+    check(app.querySelector(".patient-inline-comment") && button("Continuar").disabled, "NPS zero não abriu relato antes do salvamento");
+    check(app.querySelector("#patient-comment-text").value === "Relato em andamento.", "NPS perdeu o relato compartilhado");
+    await act(async () => release());
+    await click("Continuar");
+    check(app.querySelector("#patient-comment-text").value === "Relato em andamento.", "Revisão perdeu o relato");
+    document.getElementById("result").textContent = "PASSOU: nota pendente, falha e retry, edição opcional e NPS zero.";
+    document.body.dataset.testResult = "passed";
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally { await act(async () => root.unmount()); window.fetch = originalFetch; }
+</script>
+</html>

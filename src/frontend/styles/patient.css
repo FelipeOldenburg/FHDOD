@@ -958,3 +958,8 @@
 .patient-suggestions small { display: block; margin-top: 6px; }
 .patient-draft-status { margin: 12px 0; color: #404148; font-size: 0.95rem; line-height: 1.5; }
 .patient-draft-status button { min-height: 44px; margin-left: 12px; border: 0; background: transparent; color: #790015; text-decoration: underline; font: inherit; cursor: pointer; }
+.patient-inline-comment { padding: 22px; border-radius: 14px; background: #faebef; scroll-margin-top: 16px; }
+.patient-inline-comment h2 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.3; }
+.patient-inline-comment > p { margin: 0 0 18px; line-height: 1.5; }
+.patient-suggestions strong, .patient-suggestions > span { display: block; }
+.patient-suggestions strong { margin-bottom: 4px; color: #26272b; }

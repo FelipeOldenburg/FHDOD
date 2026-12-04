@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Eye, EyeOff, Inbox, X, LoaderCircle, RotateCw } from "lucide-react";
 
 export function usePageTransition(view: string) {
@@ -165,17 +166,19 @@ export function Card({
   subtitle,
   children,
   className = "",
+  help,
 }: {
   title?: string;
   subtitle?: string;
   children: ReactNode;
   className?: string;
+  help?: ReactNode;
 }) {
   return (
     <section className={`card ${className}`}>
       {title && (
         <header className="card-heading">
-          <h2>{title}</h2>
+          <h2>{title}{help && <Help label={title}>{help}</Help>}</h2>
           {subtitle && <p>{subtitle}</p>}
         </header>
       )}
@@ -183,15 +186,67 @@ export function Card({
     </section>
   );
 }
-export function Help({ children }: { children: ReactNode }) {
-  return <details className="context-help"><summary>Ajuda</summary><div>{children}</div></details>;
+export function Help({ children, label }: { children: ReactNode; label: string }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useLayoutEffect(() => {
+    if (!open || !trigger.current || !panel.current) return;
+    const element = panel.current;
+    if (typeof element.showPopover === "function") element.showPopover();
+    const place = () => {
+      const anchor = trigger.current?.getBoundingClientRect();
+      if (!anchor) return;
+      element.style.width = `${Math.min(320, window.innerWidth - 16)}px`;
+      const height = element.getBoundingClientRect().height;
+      const top = anchor.bottom + 8 + height <= window.innerHeight - 8
+        ? anchor.bottom + 8 : Math.max(8, anchor.top - height - 8);
+      element.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+      element.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - element.offsetWidth - 8))}px`;
+    };
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!element.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnFocusOutside = (event: FocusEvent) => {
+      if (!element.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setOpen(false); trigger.current?.focus(); }
+    };
+    const onToggle = (event: Event) => {
+      if ((event as ToggleEvent).newState === "closed") setOpen(false);
+    };
+    place();
+    element.focus({ preventScroll: true });
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("focusin", closeOnFocusOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    element.addEventListener("toggle", onToggle);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("focusin", closeOnFocusOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      element.removeEventListener("toggle", onToggle);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+  return <span className="context-help">
+    <button ref={trigger} type="button" className="context-help-trigger" aria-label={`Ajuda sobre ${label}`} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((value) => !value)}><span aria-hidden="true">?</span></button>
+    {open && createPortal(<div ref={panel} id={id} className="context-help-panel" popover="auto" role="dialog" aria-label={`Ajuda sobre ${label}`} aria-describedby={`${id}-content`} tabIndex={-1}>
+      <button type="button" className="context-help-close" aria-label="Fechar ajuda" onClick={() => { setOpen(false); trigger.current?.focus(); }}><X size={18} aria-hidden="true" /></button>
+      <div id={`${id}-content`}>{children}</div>
+    </div>, document.body)}
+  </span>;
 }
 
 export function FilterHeader({ title, onReset, help }: { title: string; onReset: () => void; help?: ReactNode }) {
   return (
     <header className="filters-header">
-      <h2>{title}</h2>
-      {help && <Help>{help}</Help>}
+      <h2>{title}{help && <Help label={title}>{help}</Help>}</h2>
       <button type="button" className="text-button filters-reset" onClick={onReset}>
         <RotateCw size={16} aria-hidden="true" /> Limpar filtros
       </button>
@@ -227,6 +282,7 @@ export function PageTitle({
             {title}
           </span>
           {mobileTitle && <span className="mobile-page-title">{mobileTitle}</span>}
+          {help && <Help label={title}>{help}</Help>}
         </h1>
         <p>
           <span
@@ -238,7 +294,6 @@ export function PageTitle({
             <span className="mobile-page-title">{mobileDescription}</span>
           )}
         </p>
-        {help && <Help>{help}</Help>}
       </div>
       {action && <div className="page-actions">{action}</div>}
     </header>
