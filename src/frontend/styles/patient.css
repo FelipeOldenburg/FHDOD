@@ -947,3 +947,12 @@
     scroll-behavior: auto !important;
   }
 }
+
+.patient-inline-comment { max-width: 850px; margin: 22px auto; text-align: left; }
+.patient-comment-label { display: block; margin-bottom: 8px; font-weight: 600; }
+.patient-comment-context { margin: 10px 0; color: #404148; font-size: 0.95rem; line-height: 1.5; }
+.patient-suggestions { align-self: stretch; margin: 12px 0; color: #404148; font-size: 0.95rem; line-height: 1.5; }
+.patient-suggestions > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.patient-suggestions button { min-height: 44px; padding: 8px 12px; border: 1px solid #85868e; border-radius: 10px; background: white; color: #790015; font: inherit; text-align: left; }
+.patient-suggestions button:disabled { color: #686970; cursor: not-allowed; }
+.patient-suggestions small { display: block; margin-top: 6px; }

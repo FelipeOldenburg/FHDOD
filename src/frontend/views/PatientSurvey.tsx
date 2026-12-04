@@ -31,6 +31,23 @@ function dayBeforeToday(offset = 0) {
   return date.toISOString().slice(0, 10);
 }
 
+const openStarters = ["Minha experiência foi…", "Gostaria de contar que…", "Uma sugestão é…"];
+const commentSuggestions = ["Fui tratado(a) com respeito.", "Recebi informações claras sobre o atendimento.", "Gostaria de receber informações mais claras.", "O tempo de espera poderia melhorar."];
+
+function Suggestions({ value, onSelect, disabled, limit, target, comment = false }: { value: string; onSelect: (value: string) => void; disabled: boolean; limit: number; target: string; comment?: boolean }) {
+  return (
+    <div className="patient-suggestions">
+      <span>{comment ? "Escolha somente se representa sua experiência. Você pode editar a frase." : "Escolha um começo de frase e complete com suas palavras."}</span>
+      {value.length === 0 && <div>
+        {(comment ? commentSuggestions : openStarters).map((text) => (
+          <button key={text} type="button" disabled={disabled || value.length > 0 || text.length > limit} onClick={() => { onSelect(text); document.getElementById(target)?.focus(); }}>{text}</button>
+        ))}
+      </div>}
+      {value.length > 0 && <small>As sugestões ficam disponíveis quando o campo está vazio.</small>}
+    </div>
+  );
+}
+
 export default function PatientSurvey({ slug }: { slug: string }) {
   const [context, setContext] = useState<PublicSurvey | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,9 +74,15 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   );
   const headingRef = useRef<HTMLHeadingElement>(null);
   const requestInFlight = useRef(false);
+  const restoreAnswerFocus = useRef(false);
   const currentQuestion = questions[questionIndex];
   const npsQuestion = questions.find((item) => item.type === "nps");
   const nps = npsQuestion ? values[npsQuestion.id] : undefined;
+  const currentValue = currentQuestion ? values[currentQuestion.id] : undefined;
+  const showComment = typeof currentValue === "number" && (
+    (currentQuestion?.type === "rating" && currentValue <= 2) ||
+    (currentQuestion?.type === "nps" && currentValue <= 6)
+  );
   const commentLimit = context?.settings?.commentLimit ?? 1000;
   const autoResetSeconds = context?.settings?.autoResetSeconds ?? 10;
   const busyMessage = !busy
@@ -71,7 +94,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         : "Salvando sua resposta…";
   const isLowNps =
     typeof nps === "number" &&
-    nps <= (context?.settings?.lowScoreThreshold ?? 6);
+    nps <= 6;
 
   async function load(signal?: AbortSignal) {
     setLoading(true);
@@ -117,6 +140,14 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         : "",
     );
   }, [stage, questionIndex]);
+
+  useEffect(() => {
+    if (busy || !restoreAnswerFocus.current) return;
+    restoreAnswerFocus.current = false;
+    if (showComment && document.activeElement === document.body) {
+      document.querySelector<HTMLButtonElement>('.patient-answer-area button[aria-pressed="true"]')?.focus();
+    }
+  }, [busy, showComment]);
 
   useEffect(() => {
     if (stage !== "thanks" || autoResetPaused) return;
@@ -207,14 +238,11 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         body: { token: session.token, questionId: currentQuestion.id, value },
       });
       setValues((previous) => ({ ...previous, [currentQuestion.id]: value }));
-      if (currentQuestion.type === "nps" && typeof value === "number") {
-        setManifestationType(
-          value <= (context?.settings?.lowScoreThreshold ?? 6)
-            ? "reclamacao"
-            : "outro",
-        );
-      }
-      nextQuestion();
+      if (typeof value === "number" && (
+        (currentQuestion.type === "rating" && value <= 2) ||
+        (currentQuestion.type === "nps" && value <= 6)
+      )) restoreAnswerFocus.current = true;
+      else nextQuestion();
     } catch (failure) {
       setFailedAnswer(value);
       setError(
@@ -302,6 +330,82 @@ export default function PatientSurvey({ slug }: { slug: string }) {
     </div>
   );
 
+  const commentFields = (
+    <div className="patient-comment-fields">
+      <label className="patient-comment-label" htmlFor="patient-comment-text">
+        Comentário sobre seu atendimento (opcional)
+      </label>
+      <div className="patient-comment-input">
+        <textarea
+          id="patient-comment-text"
+          aria-describedby="patient-comment-limit"
+          maxLength={commentLimit}
+          disabled={busy}
+          placeholder="Digite seu comentário aqui…"
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+        />
+        <small id="patient-comment-limit" data-speech-ignore>
+          {comment.length}/{commentLimit}
+        </small>
+      </div>
+      <p className="patient-comment-context">Este comentário acompanha toda a pesquisa. {stage === "question" && "Você pode continuar escrevendo nas próximas perguntas. "}Ele será enviado ao concluir a pesquisa.</p>
+      <Suggestions value={comment} onSelect={setComment} disabled={busy} limit={commentLimit} target="patient-comment-text" comment />
+      {comment.trim() && (
+        <label className="patient-field patient-comment-kind">
+          Como você descreve seu comentário?
+          <select
+            value={manifestationType}
+            disabled={busy}
+            onChange={(event) => setManifestationType(event.target.value)}
+          >
+            <option value="outro">Outro</option>
+            <option value="elogio">Elogio</option>
+            <option value="reclamacao">Reclamação</option>
+            <option value="sugestao">Sugestão</option>
+          </select>
+        </label>
+      )}
+      <label className="patient-contact-toggle">
+        <input
+          type="checkbox"
+          checked={wantsContact}
+          disabled={busy}
+          onChange={(event) => {
+            setWantsContact(event.target.checked);
+          }}
+        />
+        Quero receber um retorno da ouvidoria.
+      </label>
+      {wantsContact ? (
+        <label className="patient-field patient-phone">
+          Telefone para retorno
+          <input
+            type="tel"
+            aria-describedby="patient-phone-hint"
+            inputMode="tel"
+            autoComplete="off"
+            maxLength={25}
+            minLength={8}
+            required
+            value={phone}
+            disabled={busy}
+            placeholder="DDD e telefone"
+            onChange={(event) => setPhone(event.target.value)}
+          />
+          <small id="patient-phone-hint">
+            Seu telefone será usado para o retorno e ficará restrito às
+            pessoas autorizadas.
+          </small>
+        </label>
+      ) : (
+        <small className="patient-anonymous">
+          Sem telefone, sua participação permanece anônima. Evite incluir
+          nomes ou dados pessoais no comentário.
+        </small>
+      )}
+    </div>
+  );
   return (
     <div
       className={`patient-app ${stage === "question" ? "patient-app--question" : ""}`}
@@ -497,7 +601,9 @@ export default function PatientSurvey({ slug }: { slug: string }) {
           <p id="patient-answer-hint" className="patient-question-hint">
             Pergunta {questionIndex + 1} de {questions.length}.
             {currentQuestion.type !== "nps" && " Resposta opcional."}
-            {currentQuestion.type !== "text" && " Ao escolher uma resposta, você passa para a próxima pergunta."}
+            {(currentQuestion.type === "rating" || currentQuestion.type === "nps")
+              ? " Ao escolher uma nota, a pesquisa avança. Notas baixas permitem comentar antes de continuar."
+              : currentQuestion.type !== "text" && " Ao escolher uma resposta, a pesquisa avança."}
           </p>
           <div
             className="patient-answer-area"
@@ -545,7 +651,8 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                 className="patient-text-answer"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (draftText.trim()) void answer(draftText.trim());
+                  if (openStarters.includes(draftText.trim())) setError("Complete a frase com suas palavras ou apague para pular.");
+                  else if (draftText.trim()) void answer(draftText.trim());
                   else nextQuestion();
                 }}
               >
@@ -564,6 +671,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                 <small id="patient-question-limit" data-speech-ignore>
                   {draftText.length}/{commentLimit}
                 </small>
+                <Suggestions value={draftText} onSelect={setDraftText} disabled={busy} limit={commentLimit} target="patient-question-text" />
                 <button
                   className="patient-primary"
                   disabled={busy}
@@ -595,6 +703,8 @@ export default function PatientSurvey({ slug }: { slug: string }) {
               </div>
             )}
           </div>
+          <p className="sr-only" role="status">{showComment && !busy && failedAnswer === undefined ? "Resposta salva. Você pode deixar comentário e contato opcionais antes de continuar." : ""}</p>
+          {showComment && <section className="patient-inline-comment" aria-label="Comentário sobre o atendimento">{commentFields}</section>}
           <div className="patient-save-state" aria-hidden="true">
             {busy ? (
               <>
@@ -616,16 +726,18 @@ export default function PatientSurvey({ slug }: { slug: string }) {
               <ArrowLeft aria-hidden="true" />
               Voltar
             </button>
-            {currentQuestion.type !== "nps" && (
+            {(currentQuestion.type !== "nps" || currentValue !== undefined) && (
               <button
                 className="patient-skip"
                 type="button"
-                disabled={busy}
+                disabled={busy || (currentQuestion.type === "nps" && failedAnswer !== undefined)}
                 onClick={nextQuestion}
               >
-                {values[currentQuestion.id] !== undefined
-                  ? "Manter resposta e avançar"
-                  : "Pular pergunta"}
+                {failedAnswer !== undefined
+                  ? currentValue !== undefined ? "Manter resposta anterior e avançar" : "Pular pergunta"
+                  : showComment ? "Continuar" : currentValue !== undefined
+                    ? "Manter resposta e avançar"
+                    : "Pular pergunta"}
                 <ArrowRight aria-hidden="true" />
               </button>
             )}
@@ -658,77 +770,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
               : "Use este espaço para compartilhar sugestões, elogios ou qualquer observação sobre seu atendimento."}
           </p>
           <form onSubmit={(event) => void submit(event)}>
-            <label className="sr-only" htmlFor="patient-comment-text">
-              Seu comentário (opcional)
-            </label>
-            <div className="patient-comment-input">
-              <textarea
-                id="patient-comment-text"
-                aria-describedby="patient-comment-limit"
-                maxLength={commentLimit}
-                disabled={busy}
-                placeholder="Digite seu comentário aqui…"
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-              />
-              <small id="patient-comment-limit" data-speech-ignore>
-                {comment.length}/{commentLimit}
-              </small>
-            </div>
-            {comment.trim() && (
-              <label className="patient-field patient-comment-kind">
-                Como você descreve seu comentário?
-                <select
-                  value={manifestationType}
-                  disabled={busy}
-                  onChange={(event) => setManifestationType(event.target.value)}
-                >
-                  <option value="outro">Outro</option>
-                  <option value="elogio">Elogio</option>
-                  <option value="reclamacao">Reclamação</option>
-                  <option value="sugestao">Sugestão</option>
-                </select>
-              </label>
-            )}
-            <label className="patient-contact-toggle">
-              <input
-                type="checkbox"
-                checked={wantsContact}
-                disabled={busy}
-                onChange={(event) => {
-                  setWantsContact(event.target.checked);
-                  if (!event.target.checked) setPhone("");
-                }}
-              />
-              Quero receber um retorno da ouvidoria.
-            </label>
-            {wantsContact ? (
-              <label className="patient-field patient-phone">
-                Telefone para retorno
-                <input
-                  type="tel"
-                  aria-describedby="patient-phone-hint"
-                  inputMode="tel"
-                  autoComplete="off"
-                  maxLength={25}
-                  minLength={8}
-                  required
-                  value={phone}
-                  disabled={busy}
-                  placeholder="DDD e telefone"
-                  onChange={(event) => setPhone(event.target.value)}
-                />
-                <small id="patient-phone-hint">
-                  Seu telefone será usado para o retorno e ficará restrito às
-                  pessoas autorizadas.
-                </small>
-              </label>
-            ) : (
-              <small className="patient-anonymous">
-                Sem telefone, sua participação permanece anônima. Evite incluir
-                nomes ou dados pessoais no comentário.
-              </small>
-            )}
+            {commentFields}
             {errorMessage}
             <div className="patient-actions">
               <button

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação da pesquisa do paciente</title>
+<h1>Verificação da pesquisa do paciente</h1>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import PatientSurvey from "../views/PatientSurvey.tsx";
+
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const app = document.getElementById("app");
+  const root = createRoot(app);
+  const originalFetch = window.fetch;
+  const questions = [
+    { id: "rating1", type: "rating", text: "Primeira avaliação", category: "Atendimento", options: [] },
+    { id: "rating2", type: "rating", text: "Segunda avaliação", category: "Atendimento", options: [] },
+    { id: "nps", type: "nps", text: "Recomendação", category: "Atendimento", options: [] },
+    { id: "text", type: "text", text: "Algo mais?", category: "Atendimento", options: [] },
+  ];
+  let submissions = [];
+  let failSubmit = true;
+  let failAnswer = true;
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const button = (label) => [...app.querySelectorAll("button")].find((item) => item.textContent.trim() === label || item.getAttribute("aria-label") === label);
+  const click = async (label) => {
+    const element = button(label);
+    check(element && !element.disabled, `Botão indisponível: ${label}`);
+    await act(async () => element.click());
+  };
+  const change = async (element, value) => {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set;
+    await act(async () => { setter.call(element, value); element.dispatchEvent(new Event("input", { bubbles: true })); element.dispatchEvent(new Event("change", { bubbles: true })); });
+  };
+  try {
+    window.fetch = async (url, options = {}) => {
+      const path = String(url);
+      let body = {};
+      let status = 200;
+      if (path.includes("/sectors/")) body = { sector: { id: "s", name: "Setor fictício" }, survey: { questions }, questions, settings: { commentLimit: 1000, autoResetSeconds: 60 } };
+      else if (path.endsWith("/responses") && options.method === "POST") body = { id: "r", token: "fake", questions };
+      else if (options.method === "PUT" && failAnswer) { status = 500; body = { error: "Erro fictício ao salvar" }; failAnswer = false; }
+      else if (path.endsWith("/submit")) {
+        submissions.push(JSON.parse(options.body));
+        if (failSubmit) { status = 500; body = { error: "Erro fictício" }; failSubmit = false; }
+        else body = { submitted: true };
+      }
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    };
+    await act(async () => root.render(createElement(PatientSurvey, { slug: "ficticio" })));
+    for (let attempt = 0; attempt < 50 && !button("Iniciar pesquisa"); attempt++) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    }
+    if (new URLSearchParams(location.search).has("preview")) {
+      document.getElementById("result").textContent = "Prévia com dados fictícios";
+    } else {
+    await click("Iniciar pesquisa");
+    await click("Continuar");
+    await click("2 — Ruim");
+    check(app.textContent.includes("Erro fictício ao salvar") && !app.querySelector("#patient-comment-text"), "Falha apresentou nota como salva");
+    await click("Tentar novamente");
+    check(app.querySelector("h1").textContent === "Primeira avaliação", "Nota 2 avançou automaticamente");
+    check(app.textContent.includes("Este comentário acompanha toda a pesquisa"), "Comentário inline ausente");
+    await click("Fui tratado(a) com respeito.");
+    let comment = app.querySelector("#patient-comment-text");
+    check(document.activeElement === comment && comment.value === "Fui tratado(a) com respeito.", "Sugestão não foi inserida e focada");
+    await change(comment, "Relato fictício editado");
+    check(!button("O tempo de espera poderia melhorar."), "Sugestão poderia substituir o texto");
+    await change(app.querySelector(".patient-comment-kind select"), "sugestao");
+    await act(async () => app.querySelector(".patient-contact-toggle input").click());
+    await change(app.querySelector(".patient-phone input"), "11999999999");
+    await act(async () => app.querySelector(".patient-contact-toggle input").click());
+    await act(async () => app.querySelector(".patient-contact-toggle input").click());
+    check(app.querySelector(".patient-phone input").value === "11999999999", "Telefone digitado foi perdido ao alternar contato");
+    await act(async () => app.querySelector(".patient-contact-toggle input").click());
+    await click("Continuar");
+    failAnswer = true;
+    await click("3 — Regular");
+    await click("Pular pergunta");
+    check(app.querySelector("h1").textContent === "Recomendação", "Falha bloqueou pergunta opcional");
+    await click("Voltar");
+    await click("3 — Regular");
+    check(app.querySelector("h1").textContent === "Recomendação", "Nota 3 não avançou");
+    await click("Nota 0");
+    check(app.querySelector("#patient-comment-text").value === "Relato fictício editado", "Nota 0 ou rascunho compartilhado falhou");
+    check(app.querySelector(".patient-comment-kind select").value === "sugestao", "Tipo escolhido foi sobrescrito");
+    failAnswer = true;
+    await click("Nota 6");
+    check(button("Manter resposta anterior e avançar").disabled, "Falha no NPS permitiu avançar sem corrigir a nota");
+    await click("Tentar novamente");
+    check(app.querySelector("h1").textContent === "Recomendação", "Nota 6 avançou automaticamente");
+    await click("Nota 7");
+    check(app.querySelector("h1").textContent === "Algo mais?", "Nota 7 não avançou");
+    await click("Voltar");
+    await click("Manter resposta e avançar");
+    await click("Minha experiência foi…");
+    check(document.activeElement.id === "patient-question-text", "Início não focou o campo");
+    await click("Continuar");
+    check(app.textContent.includes("Complete a frase"), "Início isolado foi aceito como resposta");
+    await change(app.querySelector("#patient-question-text"), "Minha experiência foi tranquila.");
+    await click("Continuar");
+    check(app.querySelector("#patient-comment-text").value === "Relato fictício editado", "Revisão perdeu o rascunho");
+    await click("Enviar");
+    check(app.textContent.includes("Erro fictício") && app.querySelector("#patient-comment-text").value === "Relato fictício editado", "Erro perdeu o rascunho");
+    await click("Enviar");
+    check(submissions.length === 2 && submissions[1].comment === "Relato fictício editado" && submissions[1].manifestationType === "sugestao" && !submissions[1].wantsContact, "Envio opcional incorreto");
+    await click("Finalizar");
+    await click("Iniciar pesquisa");
+    await click("Continuar");
+    await click("1 — Muito ruim");
+    check(app.querySelector("#patient-comment-text").value === "", "Reinício não limpou o comentário ou nota 1 avançou");
+    document.getElementById("result").textContent = "PASSOU: notas 1/2/3 e NPS 0/6/7, navegação, sugestões, rascunho compartilhado, envio opcional, erro e reinício.";
+    document.body.dataset.testResult = "passed";
+    }
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally {
+    if (document.body.dataset.testResult === "passed") {
+      await act(async () => root.unmount());
+      window.fetch = originalFetch;
+    }
+  }
+</script>
+</html>

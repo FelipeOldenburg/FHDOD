@@ -3808,3 +3808,24 @@ th[aria-sort] .table-sort {
     content: "Abrir";
   }
 }
+
+/* Rótulos também aparecem ao navegar por teclado. */
+.rail-group button { position: relative; }
+.rail-group button::after {
+  content: attr(aria-label); position: absolute; left: 100%; top: 50%;
+  transform: translateY(-50%); z-index: 30; padding: 7px 10px; border-radius: 8px;
+  background: #26272b; color: #fff; font-size: 12px; white-space: nowrap;
+  pointer-events: auto; visibility: hidden;
+}
+.rail-group button:hover::after, .rail-group button:focus-visible::after { visibility: visible; }
+.rail-group button[data-tooltip-dismissed="true"]::after { visibility: hidden; }
+.context-help { position: relative; margin: 8px 0; font-size: 13px; line-height: 1.5; }
+.context-help summary { color: var(--red-dark); cursor: pointer; width: fit-content; min-height: 44px; padding: 12px 8px; font-weight: 600; }
+.context-help summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.context-help > div { margin-top: 8px; max-width: 65ch; color: #404148; }
+.filters-header .context-help { flex: 1; }
+@media (max-width: 650px) {
+  .satisfaction-card .context-help summary, .satisfaction-card .context-help > div { color: inherit; }
+  .mobile-navigation button { width: 100%; max-width: none; height: auto; min-height: 52px; gap: 2px; }
+  .mobile-navigation button span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; overflow-wrap: anywhere; font-size: 10px; line-height: 1.1; }
+}

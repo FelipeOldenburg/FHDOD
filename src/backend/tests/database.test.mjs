@@ -108,6 +108,7 @@ test("atualiza schema legado sem perder dados e não recria triggers em novos bo
       { version: 3 },
       { version: 4 },
       { version: 5 },
+      { version: 6 },
     ],
   );
   const triggers = (await db.query("SELECT oid FROM pg_trigger WHERE tgrelid IN ('responses'::regclass,'answers'::regclass) ORDER BY oid")).rows;

@@ -698,7 +698,12 @@ function AdminApp() {
           </div>
         )}
         <div className="app-body">
-          <aside className="side-rail" aria-label="Acessos rápidos">
+          <aside className="side-rail" aria-label="Acessos rápidos"
+            onKeyDown={(event) => { if (event.key === "Escape" && event.target instanceof HTMLButtonElement) event.target.dataset.tooltipDismissed = "true"; }}
+            onFocusCapture={(event) => { if (event.target instanceof HTMLButtonElement) delete event.target.dataset.tooltipDismissed; }}
+            onBlurCapture={(event) => { if (event.target instanceof HTMLButtonElement && !event.target.matches(":hover")) delete event.target.dataset.tooltipDismissed; }}
+            onMouseOut={(event) => { if (event.target instanceof HTMLButtonElement && !event.target.contains(event.relatedTarget as Node | null) && document.activeElement !== event.target) delete event.target.dataset.tooltipDismissed; }}
+          >
             <div className="rail-group">
               {links.slice(0, 4).map((link) => {
                 const Icon = link.icon;
@@ -707,7 +712,6 @@ function AdminApp() {
                     key={link.path}
                     className={activePath === link.path ? "active" : ""}
                     onClick={() => navigate(link.path)}
-                    title={link.name}
                     aria-label={link.name}
                   >
                     <Icon size={19} strokeWidth={1.6} />
@@ -720,7 +724,6 @@ function AdminApp() {
                 <button
                   onClick={() => navigate("/usuarios")}
                   className={route === "/usuarios" ? "active" : ""}
-                  title="Usuários"
                   aria-label="Usuários"
                 >
                   <UsersRound size={19} strokeWidth={1.6} />
@@ -730,7 +733,6 @@ function AdminApp() {
                 <button
                   onClick={() => navigate("/ouvidoria")}
                   className={route === "/ouvidoria" ? "active" : ""}
-                  title="Ouvidoria"
                   aria-label="Ouvidoria"
                 >
                   <MessageCircle size={19} strokeWidth={1.6} />
@@ -739,7 +741,6 @@ function AdminApp() {
               <button
                 onClick={() => navigate("/relatorios")}
                 className={route === "/relatorios" ? "active" : ""}
-                title="Relatórios"
                 aria-label="Relatórios"
               >
                 <FileBarChart2 size={19} strokeWidth={1.6} />
@@ -749,14 +750,12 @@ function AdminApp() {
               <button
                 onClick={() => navigate("/configuracoes")}
                 className={route === "/configuracoes" ? "active" : ""}
-                title="Configurações"
                 aria-label="Configurações"
               >
                 <Settings size={19} strokeWidth={1.6} />
               </button>
               <button
                 onClick={() => void logout()}
-                title="Sair"
                 aria-label="Sair"
               >
                 <LogOut size={19} strokeWidth={1.6} />
@@ -771,7 +770,7 @@ function AdminApp() {
           >
             {showFilters && (
               <section className="global-filters" aria-label={filterHeading}>
-                <FilterHeader title={filterHeading} onReset={resetFilters} />
+                <FilterHeader title={filterHeading} onReset={resetFilters} help="Os filtros limitam os dados por setor e período, dentro das permissões do seu perfil. O período usa a data de envio; para respostas parciais, usa a data de início." />
                 <label>
                   <span>Setor</span>
                   <select

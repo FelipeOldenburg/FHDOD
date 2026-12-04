@@ -311,6 +311,7 @@ export function Schedules({
     <>
       <PageTitle
         title="Escalas médicas"
+        help="Importe as escalas para consultar possíveis equipes de plantão conforme setor, data e horário do atendimento informado. A correspondência depende dos dados disponíveis."
         description="Importe os plantões para localizar quem estava trabalhando no setor e horário informados pelo paciente."
         mobileContext="Gestão de equipes"
         action={

@@ -21,6 +21,7 @@ import {
   EmptyState,
   Field,
   FilterHeader,
+  Help,
   Loading,
   Modal,
   PageTitle,
@@ -245,6 +246,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
         subtitle="Recomendação dos pacientes"
         className="nps-card"
       >
+        <Help>NPS = porcentagem de promotores (notas 9 e 10) menos porcentagem de detratores (0 a 6), entre as pesquisas enviadas. Notas 7 e 8 são neutras. O resultado é arredondado e varia de -100 a 100.</Help>
         <div className="nps-value">
           <span>NPS</span>
           <strong>{formatNumber(stats.nps)}</strong>
@@ -270,6 +272,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
         subtitle="Histórico dos últimos seis meses"
         className="evolution-card"
       >
+        <Help>O histórico mostra os seis meses até o mês final selecionado, inclusive.</Help>
         <span className="chart-period">Mensal</span>
         <Evolution items={stats.monthly} />
       </Card>
@@ -278,6 +281,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
         subtitle="Média das avaliações"
         className="satisfaction-card"
       >
+        <Help>Média de todas as respostas de 1 a 5 nas pesquisas enviadas. Uma pesquisa pode contribuir com mais de uma avaliação.</Help>
         <div className="satisfaction-value">
           <strong className={stats.satisfaction == null ? "is-empty" : ""}>
             {stats.satisfaction == null
@@ -293,6 +297,7 @@ export function Dashboard({ data, filters, onNavigate }: AdminProps) {
         </p>
       </Card>
       <Card title="Manifestações pendentes" className="pending-card">
+        <Help>Manifestações ainda não resolvidas. A consulta depende das permissões do perfil.</Help>
         <button
           className="metric-action"
           onClick={() => onNavigate("/ouvidoria")}
@@ -405,6 +410,7 @@ export function Surveys({ data, onRefresh, notify, onNavigate }: AdminProps) {
     <>
       <PageTitle
         title="Pesquisas"
+        help="Cada setor tem seu questionário. Abra uma pesquisa para editar perguntas e publicar as alterações; respostas antigas preservam a versão aplicada quando foram registradas."
         description="Gerencie os questionários publicados para cada setor."
         mobileContext="Gestão de pesquisas"
         action={
@@ -682,6 +688,7 @@ export function QuestionEditor({
     <>
       <PageTitle
         title="Editor de perguntas"
+        help="Edite a ordem, o texto e as opções das perguntas e publique para aplicar as alterações. A pergunta NPS é obrigatória para o paciente; as demais são opcionais."
         description={`${sector?.name} · ${draft.title}`}
         mobileContext="Edição da pesquisa"
         action={
@@ -969,6 +976,7 @@ function ResultResponses({
       subtitle="Abra uma avaliação para consultar as respostas originais."
       className="results-responses-card"
     >
+      <Help>Respostas parciais foram iniciadas, mas ainda não enviadas. As recebidas foram enviadas e compõem os indicadores. Avaliações críticas usam o limite de atenção configurado, que pode ser diferente dos detratores do NPS.</Help>
       <div className="record-filters" ref={listStart}>
         <Field label="Tipo de avaliação">
           <select className="input" value={review} onChange={(event) => onReview(event.target.value)}>
@@ -1062,6 +1070,7 @@ export function Results(props: AdminProps) {
   return (
     <>
       {title}
+      <Help>O NPS é a porcentagem de notas 9 e 10 menos a de notas 0 a 6; notas 7 e 8 são neutras. A satisfação é a média de todas as notas de 1 a 5 em pesquisas enviadas. O limite das avaliações críticas é configurável.</Help>
       <dl className="results-metrics" aria-label="Resumo do período">
           <div>
             <dt>Respostas</dt>

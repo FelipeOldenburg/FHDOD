@@ -32,6 +32,7 @@ import {
   PageTitle,
   Field,
   FilterHeader,
+  Help,
   PasswordField,
 } from "../components/components";
 import { Pagination } from "../components/Pagination";
@@ -309,6 +310,7 @@ export function Sectors({ data, onRefresh, notify, onNavigate }: CommonProps) {
     <>
       <PageTitle
         title="Setores"
+        help="Cada setor possui pesquisa e um administrador próprio. O Super Admin cria o setor e a conta juntos; a senha temporária é exibida uma vez."
         mobileContext="Estrutura hospitalar"
         description={
           data.permissions.canManageSectors
@@ -748,6 +750,7 @@ export function Users({ data, onRefresh, notify }: CommonProps) {
       <>
         <PageTitle
           title="Usuários e permissões"
+        help="O perfil e os setores vinculados determinam o acesso. Desativar uma conta bloqueia seu login e sessões; redefinir a senha invalida as sessões anteriores."
           description="Controle de acesso por perfil e setor."
           mobileContext="Administração de acessos"
         />
@@ -761,6 +764,7 @@ export function Users({ data, onRefresh, notify }: CommonProps) {
     <>
       <PageTitle
         title="Usuários e permissões"
+        help="O perfil e os setores vinculados determinam o acesso. Desativar uma conta bloqueia seu login e sessões; redefinir a senha invalida as sessões anteriores."
         description="Controle o acesso à plataforma por perfil e setor."
         mobileContext="Administração de acessos"
         action={
@@ -1089,6 +1093,7 @@ function OmbudsmanContent({ data, filters, notify }: CommonProps) {
         description="Gerencie manifestações, acompanhe atendimentos e mantenha cada solicitação sob controle."
         mobileContext="Central de atendimento"
       />
+      <Help>O comentário sobre o atendimento gera uma manifestação; respostas de texto das perguntas não geram manifestação. O pedido de retorno é opcional. O telefone fica restrito à Ouvidoria e ao Super Admin. O comentário original não pode ser alterado; o acompanhamento usa situação e nota interna.</Help>
       <FormError value={error} />
       {!data.permissions.canViewManifestations ? (
         <EmptyState
@@ -1386,6 +1391,7 @@ export function Reports({ data, filters, notify }: CommonProps) {
     <>
       <PageTitle
         title="Relatórios"
+        help="Escolha setor e período antes de exportar. O arquivo contém somente os dados permitidos ao seu perfil e respeita os filtros selecionados."
         description="Exporte os resultados respeitando os filtros e as permissões do seu perfil."
         mobileContext="Análise e dados"
       />
@@ -1758,6 +1764,7 @@ export function SettingsPanel({ data, onRefresh, notify, onNavigate }: CommonPro
     <>
       <PageTitle
         title="Configurações"
+        help="Altere sua senha nesta tela. Perfis autorizados também ajustam parâmetros da pesquisa, como limite de comentário, tempo de retorno e limiar de atenção para NPS."
         description="Gerencie os parâmetros da plataforma e a segurança da sua conta."
         mobileContext="Conta e plataforma"
       />

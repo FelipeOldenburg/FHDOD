@@ -183,10 +183,15 @@ export function Card({
     </section>
   );
 }
-export function FilterHeader({ title, onReset }: { title: string; onReset: () => void }) {
+export function Help({ children }: { children: ReactNode }) {
+  return <details className="context-help"><summary>Ajuda</summary><div>{children}</div></details>;
+}
+
+export function FilterHeader({ title, onReset, help }: { title: string; onReset: () => void; help?: ReactNode }) {
   return (
     <header className="filters-header">
       <h2>{title}</h2>
+      {help && <Help>{help}</Help>}
       <button type="button" className="text-button filters-reset" onClick={onReset}>
         <RotateCw size={16} aria-hidden="true" /> Limpar filtros
       </button>
@@ -201,6 +206,7 @@ export function PageTitle({
   mobileTitle,
   mobileDescription,
   action,
+  help,
 }: {
   title: string;
   description: string;
@@ -208,6 +214,7 @@ export function PageTitle({
   mobileTitle?: string;
   mobileDescription?: string;
   action?: ReactNode;
+  help?: ReactNode;
 }) {
   return (
     <header className={`page-title${action ? " has-action" : ""}`}>
@@ -231,6 +238,7 @@ export function PageTitle({
             <span className="mobile-page-title">{mobileDescription}</span>
           )}
         </p>
+        {help && <Help>{help}</Help>}
       </div>
       {action && <div className="page-actions">{action}</div>}
     </header>
