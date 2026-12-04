@@ -804,33 +804,40 @@
     padding: 20px 0;
   }
   .patient-answer-area .rating-faces {
-    gap: 8px;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
   .patient-answer-area .rating-face {
-    min-height: 128px;
-    padding: 16px 6px;
-    font-size: 0.75rem;
-    gap: 12px;
+    width: 100%;
+    min-height: 64px;
+    padding: 8px 14px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    font-size: 1rem;
+    text-align: left;
   }
   .patient-answer-area .rating-face img,
   .patient-answer-area .rating-face svg {
-    width: 62px;
-    height: 62px;
-  }
-  .patient-answer-area .rating-face:nth-child(4) {
-    grid-column: 1;
-    margin-left: 50%;
-    margin-right: -50%;
-  }
-  .patient-answer-area .rating-face:nth-child(5) {
-    grid-column: 2;
-    margin-left: 50%;
-    margin-right: -50%;
+    width: 44px;
+    height: 44px;
   }
   .patient-nps-options {
-    gap: 7px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .patient-nps-options button:nth-child(9) {
+    grid-row: 3;
+    grid-column: 2;
+  }
+  .patient-nps-options button:nth-child(10) {
+    grid-row: 3;
+    grid-column: 3;
+  }
+  .patient-nps-options button:nth-child(11) {
+    grid-row: 3;
+    grid-column: 4;
   }
   .patient-nps-options button {
     min-height: 55px;
