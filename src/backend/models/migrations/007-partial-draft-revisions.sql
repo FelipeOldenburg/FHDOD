@@ -1,0 +1,1 @@
+ALTER TABLE responses ADD COLUMN IF NOT EXISTS draft_revisions TEXT NOT NULL DEFAULT '{}';

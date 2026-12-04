@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação de navegação móvel</title>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import App from "../app/App.tsx";
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const originalFetch = window.fetch;
+  const root = createRoot(document.getElementById("app"));
+  const user = { id: "u", name: "Admin fictício", role: "superadmin", sectorIds: [], mustChangePassword: false };
+  try {
+    window.fetch = async (url) => {
+      const path = String(url);
+      const body = path.endsWith("/auth/setup") ? { needsSetup: false, demo: true }
+        : path.endsWith("/auth/me") ? { user }
+        : { user, sectors: [], surveys: [], users: [], categories: [], permissions: { canViewManifestations: true, canManageUsers: true, canManageSectors: true, canManageSettings: true, canViewDashboard: true, canEditSurveys: true } };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    await act(async () => root.render(createElement(App)));
+    for (let i = 0; i < 50 && !document.querySelector(".mobile-navigation"); i++) await act(async () => new Promise((r) => setTimeout(r, 20)));
+    const nav = document.querySelector(".mobile-navigation");
+    if (!nav?.querySelector('[aria-label="Setores"]')) throw new Error("Super Admin sem acesso a Setores na navegação móvel");
+    if (!nav.querySelector('[aria-label="Ouvidoria"]')) throw new Error("Super Admin sem acesso a Ouvidoria na navegação móvel");
+    document.getElementById("result").textContent = "PASSOU: Setores e Ouvidoria na navegação móvel.";
+    document.body.dataset.testResult = "passed";
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally {
+    await act(async () => root.unmount());
+    window.fetch = originalFetch;
+  }
+</script>
+</html>

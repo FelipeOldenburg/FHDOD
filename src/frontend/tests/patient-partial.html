@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação de rascunhos da pesquisa</title>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import PatientSurvey from "../views/PatientSurvey.tsx";
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const app = document.getElementById("app");
+  const root = createRoot(app);
+  const originalFetch = window.fetch;
+  const requests = [];
+  const questions = [
+    { id: "rating", type: "rating", text: "Avaliação", category: "Atendimento", options: [] },
+    { id: "text", type: "text", text: "Conte sua experiência", category: "Atendimento", options: [] },
+    { id: "nps", type: "nps", text: "Recomendação", category: "Atendimento", options: [] },
+  ];
+  const kind = new URLSearchParams(location.search).get("kind") || "comment";
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const button = (name) => [...app.querySelectorAll("button")].find((item) => item.textContent.trim() === name || item.getAttribute("aria-label") === name);
+  const click = async (name) => { const item = button(name); check(item && !item.disabled, `Botão indisponível: ${name}`); await act(async () => item.click()); };
+  try {
+    window.fetch = async (url, options = {}) => {
+      const path = String(url);
+      if (options.method === "PUT") requests.push(JSON.parse(options.body));
+      const body = path.includes("/sectors/")
+        ? { sector: { id: "s", name: "Setor fictício" }, survey: { questions }, questions }
+        : path.endsWith("/responses") && options.method === "POST" ? { id: "r", token: "fake", questions } : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    await act(async () => root.render(createElement(PatientSurvey, { slug: "ficticio" })));
+    for (let i = 0; i < 50 && !button("Iniciar pesquisa"); i++) await act(async () => new Promise((r) => setTimeout(r, 20)));
+    await click("Iniciar pesquisa");
+    await click("Continuar");
+    if (kind === "comment") await click("2 — Ruim");
+    else await click("Pular pergunta");
+    const field = app.querySelector(kind === "comment" ? "#patient-comment-text" : "#patient-question-text");
+    check(field, "Campo esperado não encontrado");
+    const text = kind === "comment" ? "Comentário parcial fictício" : "Resposta parcial fictícia";
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    await act(async () => { setter.call(field, text); field.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 1500)));
+    check(requests.some((body) => kind === "comment" ? body.comment === text : body.questionId === "text" && body.value === text), `${kind === "comment" ? "Comentário" : "Resposta textual"} digitado não foi salvo sem continuar ou enviar`);
+    document.getElementById("result").textContent = `PASSOU: ${kind} salvo durante a digitação.`;
+    document.body.dataset.testResult = "passed";
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally {
+    await act(async () => root.unmount());
+    window.fetch = originalFetch;
+  }
+</script>
+</html>

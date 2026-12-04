@@ -588,9 +588,10 @@ function AdminApp() {
     { path: "/", name: "Início", icon: House },
     { path: "/resultados", name: "Resultados", icon: ChartNoAxesColumn },
     { path: "/pesquisas", name: "Pesquisas", icon: ClipboardList },
-    data.permissions.canViewManifestations
-      ? { path: "/ouvidoria", name: "Ouvidoria", icon: MessageCircle }
-      : { path: "/setores", name: "Setores", icon: Hospital },
+    { path: "/setores", name: "Setores", icon: Hospital },
+    ...(data.permissions.canViewManifestations
+      ? [{ path: "/ouvidoria", name: "Ouvidoria", icon: MessageCircle }]
+      : []),
     { path: "/configuracoes", name: "Perfil", icon: UserRound },
   ];
   const routeKey = route === "/" ? "overview" : route.split("/")[1];
@@ -945,7 +946,7 @@ function AdminApp() {
             )}
           </main>
         </div>
-        <nav className="mobile-navigation" aria-label="Navegação principal">
+        <nav className={`mobile-navigation${mobileLinks.length === 6 ? " mobile-navigation--six" : ""}`} aria-label="Navegação principal">
           {mobileLinks.map((link) => {
             const Icon = link.icon;
             const isActive = activePath === link.path;

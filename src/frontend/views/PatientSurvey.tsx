@@ -21,6 +21,7 @@ type PublicSurvey = {
   };
 };
 type ResponseSession = { id: string; token: string; questions?: Question[] };
+type Draft = { body: Record<string, string | number>; revision: number; dirty: boolean; failed: boolean; timer?: number };
 
 function dayBeforeToday(offset = 0) {
   const today = new Intl.DateTimeFormat("sv-SE", {
@@ -69,6 +70,10 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   const [error, setError] = useState("");
   const [failedAnswer, setFailedAnswer] = useState<Value | undefined>();
   const [autoResetPaused, setAutoResetPaused] = useState(false);
+  const [draftStatus, setDraftStatus] = useState("");
+  const drafts = useRef<Record<string, Draft>>({});
+  const pendingSaves = useRef<Record<string, { revision: number; promise: Promise<boolean> }>>({});
+  const sessionRef = useRef<ResponseSession | null>(null);
   const contentRef = usePageTransition(
     `${loading ? "loading" : stage}:${questionIndex}`,
   );
@@ -95,6 +100,110 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   const isLowNps =
     typeof nps === "number" &&
     nps <= 6;
+
+  function updateDraftStatus() {
+    const pending = Object.values(drafts.current).filter((draft) => draft.dirty);
+    setDraftStatus(pending.some((draft) => draft.failed)
+      ? "Não foi possível salvar alguns textos. Tente novamente."
+      : pending.length ? "Salvando textos…" : "Textos salvos.");
+  }
+
+  async function saveDraft(key: string): Promise<boolean> {
+    const draft = drafts.current[key];
+    if (!session || sessionRef.current !== session || !draft?.dirty) return true;
+    window.clearTimeout(draft.timer);
+    const pending = pendingSaves.current[key];
+    if (pending) {
+      const result = await pending.promise;
+      if (pending.revision === draft.revision || sessionRef.current !== session) return result;
+      return saveDraft(key);
+    }
+    const revision = draft.revision;
+    const body = { token: session.token, ...draft.body, revision };
+    const promise = api(`/api/public/responses/${encodeURIComponent(session.id)}`, { method: "PUT", body })
+      .then(() => {
+        if (drafts.current[key] === draft && draft.revision === revision) {
+          draft.dirty = false;
+          draft.failed = false;
+          updateDraftStatus();
+        }
+        return true;
+      })
+      .catch(() => {
+        if (drafts.current[key] === draft && draft.revision === revision) {
+          draft.failed = true;
+          updateDraftStatus();
+        }
+        return false;
+      });
+    pendingSaves.current[key] = { revision, promise };
+    try { return await promise; }
+    finally {
+      if (pendingSaves.current[key]?.promise === promise) delete pendingSaves.current[key];
+    }
+  }
+
+  function queueDraft(key: string, body: Record<string, string | number>) {
+    const previous = drafts.current[key];
+    if (previous) window.clearTimeout(previous.timer);
+    const draft: Draft = { body, revision: (previous?.revision ?? 0) + 1, dirty: true, failed: false };
+    drafts.current[key] = draft;
+    draft.timer = window.setTimeout(() => void saveDraft(key), 600);
+    updateDraftStatus();
+  }
+
+  async function saveAllDrafts() {
+    const results = await Promise.all(Object.keys(drafts.current).map(saveDraft));
+    return results.every(Boolean) && !Object.values(drafts.current).some((draft) => draft.dirty);
+  }
+
+  function updateText(value: string) {
+    setDraftText(value);
+    if (!currentQuestion) return;
+    setValues((previous) => ({ ...previous, [currentQuestion.id]: value }));
+    queueDraft(`question:${currentQuestion.id}`, {
+      questionId: currentQuestion.id,
+      value: openStarters.includes(value.trim()) ? "" : value,
+    });
+  }
+
+  function updateComment(value: string, type = manifestationType) {
+    setComment(value);
+    queueDraft("comment", { comment: value, manifestationType: type });
+  }
+
+  function flushOnExit() {
+    const currentSession = sessionRef.current;
+    if (!currentSession) return;
+    let remaining = 60000;
+    for (const draft of Object.values(drafts.current)) {
+      if (!draft.dirty) continue;
+      const body = JSON.stringify({ token: currentSession.token, ...draft.body, revision: draft.revision });
+      const size = new TextEncoder().encode(body).length;
+      if (size <= remaining) {
+        remaining -= size;
+        void fetch(`/api/public/responses/${encodeURIComponent(currentSession.id)}`, {
+          method: "PUT", credentials: "same-origin", keepalive: true,
+          headers: { "Content-Type": "application/json" }, body,
+        }).catch(() => {});
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!session) return;
+    const onPageHide = flushOnExit;
+    const flush = () => { if (document.visibilityState === "hidden") onPageHide(); };
+    const online = () => { void saveAllDrafts(); };
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("online", online);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("online", online);
+    };
+  }, [session]);
 
   async function load(signal?: AbortSignal) {
     setLoading(true);
@@ -156,6 +265,12 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   }, [stage, autoResetSeconds, autoResetPaused]);
 
   function reset() {
+    flushOnExit();
+    for (const draft of Object.values(drafts.current)) window.clearTimeout(draft.timer);
+    drafts.current = {};
+    pendingSaves.current = {};
+    sessionRef.current = null;
+    setDraftStatus("");
     setSession(null);
     setValues({});
     setQuestionIndex(0);
@@ -175,6 +290,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
   }
 
   function nextQuestion() {
+    void saveAllDrafts();
     setFailedAnswer(undefined);
     setError("");
     if (questionIndex + 1 < questions.length)
@@ -210,6 +326,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
           shift: shift || undefined,
         },
       });
+      sessionRef.current = result;
       setSession(result);
       if (result.questions) setQuestions(result.questions);
       setQuestionIndex(0);
@@ -258,6 +375,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
 
   function back() {
     if (busy) return;
+    void saveAllDrafts();
     if (stage === "comment") {
       setQuestionIndex(questions.length - 1);
       setStage("question");
@@ -282,6 +400,10 @@ export default function PatientSurvey({ slug }: { slug: string }) {
     setBusy(true);
     setError("");
     try {
+      if (!await saveAllDrafts()) {
+        setError("Não foi possível salvar seus textos. Tente novamente antes de enviar.");
+        return;
+      }
       await api(
         `/api/public/responses/${encodeURIComponent(session.id)}/submit`,
         {
@@ -297,6 +419,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         },
       );
       setValues({});
+      sessionRef.current = null;
       setSession(null);
       setComment("");
       setPhone("");
@@ -314,6 +437,13 @@ export default function PatientSurvey({ slug }: { slug: string }) {
       setBusy(false);
     }
   }
+
+  const draftMessage = draftStatus && (
+    <div className="patient-draft-status" role="status">
+      <span>{draftStatus}</span>
+      {draftStatus.startsWith("Não") && <button type="button" disabled={busy} onClick={() => void saveAllDrafts()}>Tentar salvar textos novamente</button>}
+    </div>
+  );
 
   const errorMessage = error && (
     <div className="patient-error" role="alert">
@@ -343,21 +473,22 @@ export default function PatientSurvey({ slug }: { slug: string }) {
           disabled={busy}
           placeholder="Digite seu comentário aqui…"
           value={comment}
-          onChange={(event) => setComment(event.target.value)}
+          onChange={(event) => updateComment(event.target.value)}
+          onBlur={() => void saveDraft("comment")}
         />
         <small id="patient-comment-limit" data-speech-ignore>
           {comment.length}/{commentLimit}
         </small>
       </div>
-      <p className="patient-comment-context">Este comentário acompanha toda a pesquisa. {stage === "question" && "Você pode continuar escrevendo nas próximas perguntas. "}Ele será enviado ao concluir a pesquisa.</p>
-      <Suggestions value={comment} onSelect={setComment} disabled={busy} limit={commentLimit} target="patient-comment-text" comment />
+      <p className="patient-comment-context">Este comentário acompanha toda a pesquisa. {stage === "question" && "Você pode continuar escrevendo nas próximas perguntas. "}O texto é salvo enquanto você escreve; só gera uma manifestação ao concluir.</p>
+      <Suggestions value={comment} onSelect={updateComment} disabled={busy} limit={commentLimit} target="patient-comment-text" comment />
       {comment.trim() && (
         <label className="patient-field patient-comment-kind">
           Como você descreve seu comentário?
           <select
             value={manifestationType}
             disabled={busy}
-            onChange={(event) => setManifestationType(event.target.value)}
+            onChange={(event) => { setManifestationType(event.target.value); updateComment(comment, event.target.value); }}
           >
             <option value="outro">Outro</option>
             <option value="elogio">Elogio</option>
@@ -400,8 +531,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
         </label>
       ) : (
         <small className="patient-anonymous">
-          Sem telefone, sua participação permanece anônima. Evite incluir
-          nomes ou dados pessoais no comentário.
+          O telefone é opcional. Evite incluir nomes ou dados pessoais no comentário.
         </small>
       )}
     </div>
@@ -480,7 +610,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
               {session ? "Continuar pesquisa" : "Iniciar pesquisa"}
               <ArrowRight aria-hidden="true" />
             </button>
-            <small>Você pode responder de forma anônima.</small>
+            <small>Você pode responder de forma anônima. Suas respostas e comentários são salvos enquanto você preenche; o telefone só é enviado ao concluir.</small>
           </div>
         </main>
       ) : stage === "context" ? (
@@ -652,8 +782,12 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (openStarters.includes(draftText.trim())) setError("Complete a frase com suas palavras ou apague para pular.");
-                  else if (draftText.trim()) void answer(draftText.trim());
-                  else nextQuestion();
+                  else void (async () => {
+                    setBusy(true);
+                    const saved = await saveDraft(`question:${currentQuestion.id}`);
+                    setBusy(false);
+                    if (saved) nextQuestion();
+                  })();
                 }}
               >
                 <label className="sr-only" htmlFor="patient-question-text">
@@ -666,12 +800,13 @@ export default function PatientSurvey({ slug }: { slug: string }) {
                   placeholder="Escreva sua resposta, se quiser…"
                   value={draftText}
                   disabled={busy}
-                  onChange={(event) => setDraftText(event.target.value)}
+                  onChange={(event) => updateText(event.target.value)}
+                  onBlur={() => void saveDraft(`question:${currentQuestion.id}`)}
                 />
                 <small id="patient-question-limit" data-speech-ignore>
                   {draftText.length}/{commentLimit}
                 </small>
-                <Suggestions value={draftText} onSelect={setDraftText} disabled={busy} limit={commentLimit} target="patient-question-text" />
+                <Suggestions value={draftText} onSelect={updateText} disabled={busy} limit={commentLimit} target="patient-question-text" />
                 <button
                   className="patient-primary"
                   disabled={busy}
@@ -715,6 +850,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
               <span>&nbsp;</span>
             )}
           </div>
+          {draftMessage}
           {errorMessage}
           <div className="patient-question-actions">
             <button
@@ -771,6 +907,7 @@ export default function PatientSurvey({ slug }: { slug: string }) {
           </p>
           <form onSubmit={(event) => void submit(event)}>
             {commentFields}
+            {draftMessage}
             {errorMessage}
             <div className="patient-actions">
               <button

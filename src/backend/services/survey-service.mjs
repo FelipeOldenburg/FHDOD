@@ -272,30 +272,54 @@ export function createSurveyService(
   async function saveAnswer(id, body) {
     return transaction(async () => {
       const response = await publicResponse(id, body.token);
-      const question = parse(response.questions_json, []).find(
+      const isComment = Object.hasOwn(body, "comment");
+      if (Object.hasOwn(body, "phone") || Object.hasOwn(body, "wantsContact") ||
+          (isComment && (Object.hasOwn(body, "questionId") || Object.hasOwn(body, "value"))) ||
+          (!isComment && Object.hasOwn(body, "manifestationType")))
+        fail(400, "Envie apenas uma resposta ou comentário por vez; contato é informado no envio final.");
+      const question = isComment ? null : parse(response.questions_json, []).find(
         (entry) => entry.id === body.questionId,
       );
-      if (!question)
+      if (!isComment && !question)
         fail(400, "Esta pergunta não pertence à pesquisa iniciada.");
-      let value = body.value;
-      if (question.type === "rating") value = integer(value, 1, 5, "Avaliação");
-      if (question.type === "nps") value = integer(value, 0, 10, "NPS");
-      if (
-        question.type === "yes_no" &&
-        ![true, false, "Sim", "Não", "sim", "não"].includes(value)
-      )
-        fail(400, "Selecione sim ou não.");
-      if (question.type === "choice" && !question.options.includes(value))
-        fail(400, "Selecione uma das alternativas disponíveis.");
-      if (question.type === "text")
-        value = text(value, "Resposta", (await settings()).commentLimit, true);
-      await run(
-        "INSERT INTO answers VALUES(?,?,?,?) ON CONFLICT(response_id,question_id) DO UPDATE SET value_json=excluded.value_json,answered_at=excluded.answered_at",
-        response.id,
-        question.id,
-        JSON.stringify(value),
-        new Date().toISOString(),
-      );
+      if (body.revision !== undefined && (!Number.isSafeInteger(body.revision) || body.revision < 1))
+        fail(400, "Revisão inválida.");
+      const key = isComment ? "comment" : `question:${question.id}`;
+      const revisions = parse(response.draft_revisions, {});
+      if (body.revision !== undefined && body.revision <= (revisions[key] ?? 0))
+        return { saved: true };
+      if (isComment) {
+        const comment = text(typeof body.comment === "string" ? body.comment.trim() : body.comment, "Comentário", (await settings()).commentLimit, true);
+        if (body.manifestationType !== undefined && !manifestationTypes.includes(body.manifestationType))
+          fail(400, "Tipo de manifestação inválido.");
+        await run("UPDATE responses SET comment=?,manifestation_type=? WHERE id=?", comment, body.manifestationType ?? response.manifestation_type, response.id);
+      } else {
+        let value = body.value;
+        if (question.type === "rating") value = integer(value, 1, 5, "Avaliação");
+        if (question.type === "nps") value = integer(value, 0, 10, "NPS");
+        if (
+          question.type === "yes_no" &&
+          ![true, false, "Sim", "Não", "sim", "não"].includes(value)
+        )
+          fail(400, "Selecione sim ou não.");
+        if (question.type === "choice" && !question.options.includes(value))
+          fail(400, "Selecione uma das alternativas disponíveis.");
+        if (question.type === "text")
+          value = text(typeof value === "string" ? value.trim() : value, "Resposta", (await settings()).commentLimit, true);
+        await run(
+          "INSERT INTO answers VALUES(?,?,?,?) ON CONFLICT(response_id,question_id) DO UPDATE SET value_json=excluded.value_json,answered_at=excluded.answered_at",
+          response.id,
+          question.id,
+          JSON.stringify(value),
+          new Date().toISOString(),
+        );
+        if (question.type === "nps")
+          await run("UPDATE responses SET nps=? WHERE id=?", value, response.id);
+      }
+      if (body.revision !== undefined) {
+        revisions[key] = body.revision;
+        await run("UPDATE responses SET draft_revisions=? WHERE id=?", JSON.stringify(revisions), response.id);
+      }
       return { saved: true };
     });
   }

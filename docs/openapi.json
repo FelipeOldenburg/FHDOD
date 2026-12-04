@@ -739,7 +739,7 @@
         ],
         "operationId": "put_api_public_responses_id",
         "summary": "Salvar resposta parcial",
-        "description": "O token devolvido no início é obrigatório no corpo. A regra do valor depende do tipo de pergunta.",
+        "description": "Salva uma resposta ou comentário parcial. O token da sessão é obrigatório. Revisões crescentes por campo evitam que uma requisição antiga sobrescreva outra; repetições da mesma revisão são ignoradas. Telefone e pedido de contato são aceitos apenas no envio final.",
         "security": [],
         "responses": {
           "200": {
@@ -789,32 +789,70 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string"
-                  },
-                  "questionId": {
-                    "type": "string"
-                  },
-                  "value": {
-                    "oneOf": [
-                      {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "token": {
                         "type": "string"
                       },
-                      {
-                        "type": "number"
+                      "questionId": {
+                        "type": "string"
                       },
-                      {
-                        "type": "boolean"
+                      "value": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Sequência crescente específica da pergunta ou do comentário; opcional para clientes antigos."
                       }
+                    },
+                    "required": [
+                      "token",
+                      "questionId",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string"
+                      },
+                      "comment": {
+                        "type": "string"
+                      },
+                      "manifestationType": {
+                        "type": "string",
+                        "enum": [
+                          "elogio",
+                          "reclamacao",
+                          "sugestao",
+                          "outro"
+                        ]
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Sequência crescente específica da pergunta ou do comentário; opcional para clientes antigos."
+                      }
+                    },
+                    "required": [
+                      "token",
+                      "comment"
                     ]
                   }
-                },
-                "required": [
-                  "token",
-                  "questionId",
-                  "value"
                 ]
               },
               "example": {

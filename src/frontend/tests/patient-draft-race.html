@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8" />
+<title>Verificação de concorrência do rascunho</title>
+<pre id="result" role="status">Executando…</pre>
+<div id="app"></div>
+<script type="module">
+  import { act, createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import PatientSurvey from "../views/PatientSurvey.tsx";
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const app = document.getElementById("app");
+  const root = createRoot(app);
+  const originalFetch = window.fetch;
+  const requests = [];
+  let releaseOld;
+  let saved = "";
+  let savedRevision = 0;
+  const resetCase = new URLSearchParams(location.search).has("reset");
+  const questions = [
+    ...(resetCase ? [{ id: "rating", type: "rating", text: "Avaliação", category: "Atendimento", options: [] }] : []),
+    { id: "text", type: "text", text: "Conte sua experiência", category: "Atendimento", options: [] },
+    { id: "nps", type: "nps", text: "Recomendação", category: "Atendimento", options: [] },
+  ];
+  const response = () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  const apply = (body) => { if (body.revision > savedRevision) { saved = body.value ?? body.comment; savedRevision = body.revision; } };
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const button = (name) => [...app.querySelectorAll("button")].find((item) => item.textContent.trim() === name || item.getAttribute("aria-label") === name);
+  const click = async (name) => { const item = button(name); check(item && !item.disabled, `Botão indisponível: ${name}`); await act(async () => item.click()); };
+  const change = async (value) => {
+    const field = app.querySelector(resetCase ? "#patient-comment-text" : "#patient-question-text");
+    check(field, "Campo de texto não encontrado");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    await act(async () => { setter.call(field, value); field.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+  try {
+    window.fetch = async (url, options = {}) => {
+      const path = String(url);
+      if (options.method === "PUT") {
+        const body = JSON.parse(options.body);
+        requests.push({ body, keepalive: options.keepalive });
+        if ((body.value ?? body.comment) === "texto antigo") return new Promise((resolve) => { releaseOld = () => { apply(body); resolve(response()); }; });
+        if (body.questionId === "text" || body.comment !== undefined) apply(body);
+        return response();
+      }
+      const body = path.includes("/sectors/")
+        ? { sector: { id: "s", name: "Setor fictício" }, survey: { questions }, questions }
+        : path.endsWith("/responses") && options.method === "POST" ? { id: "r", token: "fake", questions } : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    await act(async () => root.render(createElement(PatientSurvey, { slug: "ficticio" })));
+    for (let i = 0; i < 50 && !button("Iniciar pesquisa"); i++) await act(async () => new Promise((r) => setTimeout(r, 20)));
+    await click("Iniciar pesquisa");
+    await click("Continuar");
+    if (resetCase) await click("2 — Ruim");
+    await change("texto antigo");
+    await act(async () => new Promise((r) => setTimeout(r, 700)));
+    check(releaseOld, "Requisição antiga não iniciou");
+    await change("texto novo");
+    if (resetCase) {
+      await click("Voltar");
+      check(requests.some(({ body, keepalive }) => keepalive && body.comment === "texto novo" && body.revision === 2), "Voltar não tentou salvar último comentário antes de reiniciar");
+      await act(async () => releaseOld());
+      check(saved === "texto novo" && savedRevision === 2, "Comentário antigo sobrescreveu última edição ao sair");
+    } else {
+    await act(async () => window.dispatchEvent(new Event("pagehide")));
+    check(requests.some(({ body, keepalive }) => keepalive && body.value === "texto novo" && body.revision === 2), "Saída não tentou salvar o texto novo com keepalive");
+    await click("Manter resposta e avançar");
+    await click("Voltar");
+    check(app.querySelector("#patient-question-text").value === "texto novo", "Ao voltar, rascunho mais recente foi perdido");
+    await act(async () => releaseOld());
+    await act(async () => new Promise((r) => setTimeout(r, 50)));
+    check(saved === "texto novo" && savedRevision === 2, "Resposta antiga sobrescreveu edição mais recente");
+    await change("");
+    await act(async () => app.querySelector("#patient-question-text").dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    await act(async () => new Promise((r) => setTimeout(r, 700)));
+    check(saved === "" && savedRevision === 3, "Limpeza do texto não foi salva com nova revisão");
+    }
+    document.getElementById("result").textContent = "PASSOU: requisição atrasada, pagehide, rascunho ao voltar e limpeza.";
+    document.body.dataset.testResult = "passed";
+  } catch (error) {
+    document.getElementById("result").textContent = `FALHOU: ${error.message}`;
+    document.body.dataset.testResult = "failed";
+  } finally {
+    await act(async () => root.unmount());
+    window.fetch = originalFetch;
+  }
+</script>
+</html>

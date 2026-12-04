@@ -190,12 +190,12 @@ export function ResponseDetail({
       </div>
       {response.comment && (
         <div className="patient-original">
-          <h3>Relato original do paciente</h3>
+          <h3>{response.status === "submitted" ? "Relato original do paciente" : "Comentário parcial da pesquisa"}</h3>
           <p>{response.comment}</p>
         </div>
       )}
       <p className="muted text-small">
-        As respostas originais são preservadas e não podem ser editadas.
+        {response.status === "submitted" ? "As respostas originais são preservadas e não podem ser editadas." : "A pesquisa ainda não foi enviada e os textos podem mudar enquanto o paciente a preenche."}
       </p>
     </Modal>
   );

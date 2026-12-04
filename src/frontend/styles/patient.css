@@ -956,3 +956,5 @@
 .patient-suggestions button { min-height: 44px; padding: 8px 12px; border: 1px solid #85868e; border-radius: 10px; background: white; color: #790015; font: inherit; text-align: left; }
 .patient-suggestions button:disabled { color: #686970; cursor: not-allowed; }
 .patient-suggestions small { display: block; margin-top: 6px; }
+.patient-draft-status { margin: 12px 0; color: #404148; font-size: 0.95rem; line-height: 1.5; }
+.patient-draft-status button { min-height: 44px; margin-left: 12px; border: 0; background: transparent; color: #790015; text-decoration: underline; font: inherit; cursor: pointer; }

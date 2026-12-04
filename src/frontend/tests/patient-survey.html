@@ -30,6 +30,12 @@
     check(element && !element.disabled, `Botão indisponível: ${label}`);
     await act(async () => element.click());
   };
+  const waitFor = async (condition, message) => {
+    for (let attempt = 0; attempt < 100 && !condition(); attempt++) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    }
+    check(condition(), message);
+  };
   const change = async (element, value) => {
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set;
     await act(async () => { setter.call(element, value); element.dispatchEvent(new Event("input", { bubbles: true })); element.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -103,8 +109,10 @@
     await click("Continuar");
     check(app.querySelector("#patient-comment-text").value === "Relato fictício editado", "Revisão perdeu o rascunho");
     await click("Enviar");
-    check(app.textContent.includes("Erro fictício") && app.querySelector("#patient-comment-text").value === "Relato fictício editado", "Erro perdeu o rascunho");
+    await waitFor(() => app.textContent.includes("Erro fictício"), "Erro de envio não apareceu");
+    check(app.querySelector("#patient-comment-text").value === "Relato fictício editado", "Erro perdeu o rascunho");
     await click("Enviar");
+    await waitFor(() => Boolean(button("Finalizar")), "Confirmação de envio não apareceu");
     check(submissions.length === 2 && submissions[1].comment === "Relato fictício editado" && submissions[1].manifestationType === "sugestao" && !submissions[1].wantsContact, "Envio opcional incorreto");
     await click("Finalizar");
     await click("Iniciar pesquisa");

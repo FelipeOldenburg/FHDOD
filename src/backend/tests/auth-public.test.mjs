@@ -147,3 +147,72 @@ test("envios simultâneos preservam uma conclusão e bloqueiam novas respostas",
   assert.equal((await api(`/public/responses/${id}`, "PUT", { token, questionId: "rating", value: 1 })).status, 409);
   assert.equal(JSON.parse((await dbGet(db, "SELECT value_json FROM answers WHERE response_id=? AND question_id='rating'", id)).value_json), 5);
 });
+
+test("resposta NPS parcial fica disponível na pesquisa não concluída", { skip: !hasTestDatabase }, async (t) => {
+  const { db, api } = await start(t);
+  const timestamp = new Date().toISOString();
+  const questions = normalizeQuestions([{ id: "text", text: "Relato", type: "text" }]);
+  await dbRun(db, "INSERT INTO sectors VALUES('sector','Setor','setor','',1,?)", timestamp);
+  await dbRun(db, "INSERT INTO surveys VALUES('survey','sector','Pesquisa','',1,?,?,?)", JSON.stringify(questions), timestamp, timestamp);
+  const { id, token } = (await api("/public/responses", "POST", { sectorId: "sector" })).body;
+  const nps = questions.find((question) => question.type === "nps");
+  assert.equal((await api(`/public/responses/${id}`, "PUT", { token, questionId: nps.id, value: 0 })).status, 200);
+  const response = await dbGet(db, "SELECT status,nps FROM responses WHERE id=?", id);
+  assert.equal(response.status, "partial");
+  assert.equal(response.nps, 0, "NPS zero salvo deve estar disponível na resposta parcial");
+});
+
+test("rascunho do comentário persiste sem contato nem manifestação", { skip: !hasTestDatabase }, async (t) => {
+  const { db, api } = await start(t);
+  const timestamp = new Date().toISOString();
+  const questions = normalizeQuestions([{ id: "text", text: "Relato", type: "text" }]);
+  await dbRun(db, "INSERT INTO sectors VALUES('sector','Setor','setor','',1,?)", timestamp);
+  await dbRun(db, "INSERT INTO surveys VALUES('survey','sector','Pesquisa','',1,?,?,?)", JSON.stringify(questions), timestamp, timestamp);
+  const { id, token } = (await api("/public/responses", "POST", { sectorId: "sector" })).body;
+  const saved = await api(`/public/responses/${id}`, "PUT", { token, comment: "Relato parcial fictício" });
+  assert.equal(saved.status, 200, "API deve aceitar comentário sem concluir a pesquisa");
+  const response = await dbGet(db, "SELECT status,comment,phone,wants_contact FROM responses WHERE id=?", id);
+  assert.equal(response.status, "partial");
+  assert.equal(response.comment, "Relato parcial fictício");
+  assert.equal(response.phone, "");
+  assert.equal(response.wants_contact, 0);
+  assert.equal((await dbGet(db, "SELECT COUNT(*)::int AS total FROM manifestations WHERE response_id=?", id)).total, 0);
+});
+
+test("revisões de rascunho impedem sobrescrita antiga por campo", { skip: !hasTestDatabase }, async (t) => {
+  const { db, api } = await start(t);
+  const timestamp = new Date().toISOString();
+  const questions = normalizeQuestions([{ id: "text", text: "Relato", type: "text" }]);
+  await dbRun(db, "INSERT INTO sectors VALUES('sector','Setor','setor','',1,?)", timestamp);
+  await dbRun(db, "INSERT INTO surveys VALUES('survey','sector','Pesquisa','',1,?,?,?)", JSON.stringify(questions), timestamp, timestamp);
+  const { id, token } = (await api("/public/responses", "POST", { sectorId: "sector" })).body;
+  const put = (body) => api(`/public/responses/${id}`, "PUT", { token, ...body });
+  assert.equal((await put({ comment: "novo", manifestationType: "sugestao", revision: 3 })).status, 200);
+  assert.equal((await put({ comment: "antigo", manifestationType: "outro", revision: 2 })).status, 200);
+  assert.equal((await put({ questionId: "text", value: "novo texto", revision: 2 })).status, 200);
+  const before = await dbGet(db, "SELECT answered_at FROM answers WHERE response_id=? AND question_id='text'", id);
+  assert.equal((await put({ questionId: "text", value: "texto anterior", revision: 1 })).status, 200);
+  assert.equal((await put({ questionId: "text", value: "duplicado", revision: 2 })).status, 200);
+  const answer = await dbGet(db, "SELECT value_json,answered_at FROM answers WHERE response_id=? AND question_id='text'", id);
+  assert.equal(JSON.parse(answer.value_json), "novo texto");
+  assert.equal(answer.answered_at, before.answered_at);
+  let response = await dbGet(db, "SELECT comment,manifestation_type,phone,wants_contact FROM responses WHERE id=?", id);
+  assert.equal(response.comment, "novo");
+  assert.equal(response.manifestation_type, "sugestao");
+  assert.equal((await put({ comment: "   ", revision: 4 })).status, 200);
+  assert.equal((await put({ comment: "atrasado", revision: 3 })).status, 200);
+  assert.equal((await put({ questionId: "text", value: " ", revision: 3 })).status, 200);
+  assert.equal((await put({ questionId: "text", value: "atrasado", revision: 2 })).status, 200);
+  response = await dbGet(db, "SELECT comment,phone,wants_contact FROM responses WHERE id=?", id);
+  assert.equal(response.comment, "");
+  assert.equal(JSON.parse((await dbGet(db, "SELECT value_json FROM answers WHERE response_id=? AND question_id='text'", id)).value_json), "");
+  assert.equal((await put({ comment: "x", phone: "11999999999", revision: 5 })).status, 400);
+  assert.equal((await put({ comment: "x", wantsContact: true, revision: 5 })).status, 400);
+  assert.equal((await put({ comment: "x", questionId: "text", value: "x", revision: 5 })).status, 400);
+  assert.equal((await put({ comment: "x", revision: 0 })).status, 400);
+  assert.equal(response.phone, "");
+  assert.equal(response.wants_contact, 0);
+  assert.equal((await api(`/public/responses/${id}/submit`, "POST", { token, nps: 9, comment: "final" })).status, 200);
+  assert.equal((await put({ comment: "tarde", revision: 5 })).status, 409);
+  assert.equal((await dbGet(db, "SELECT comment FROM responses WHERE id=?", id)).comment, "final");
+});

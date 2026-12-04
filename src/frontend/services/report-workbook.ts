@@ -176,6 +176,7 @@ function* answerRows(responses: ResponseRow[]) {
       dateCell(response.createdAt),
       dateCell(response.submittedAt),
       response.nps,
+      response.comment,
     ];
     if (!response.answers.length) yield base;
     for (const answer of response.answers)
@@ -273,6 +274,7 @@ export function createReportWorkbook({ dashboard, criteria, sectorName, hospital
       { label: "Início (UTC)", width: 24, format: timestampFormat },
       { label: "Envio (UTC)", width: 24, format: timestampFormat },
       { label: "NPS", width: 10, format: countFormat },
+      { label: "Comentário da pesquisa", width: 52, wrap: true },
       { label: "Pergunta", width: 49, wrap: true },
       { label: "Categoria", width: 20, wrap: true },
       { label: "Tipo", width: 15 },
